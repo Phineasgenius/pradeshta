@@ -1,60 +1,109 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
+function safeNext(raw: string | null): string {
+  return raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+}
+
 export default function LoginPage() {
+  const [supabase] = useState(() => createClient());
   const [email, setEmail] = useState('');
+  const [next, setNext] = useState('/');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
-  const supabase = createClient();
+  const [error, setError] = useState('');
+  const [signedInAs, setSignedInAs] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setNext(safeNext(params.get('next')));
+    if (params.get('error')) setError('Sign-in failed. Please try again.');
+
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user;
+      if (u && !u.is_anonymous) setSignedInAs(u.email ?? 'your account');
+    });
+  }, [supabase]);
+
+  const callbackUrl = () =>
+    `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   const signInWithGoogle = async () => {
-    await supabase.auth.signInWithOAuth({
+    setError('');
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: callbackUrl() },
     });
+    if (error) setError(error.message);
   };
 
   const signInWithEmail = async () => {
+    setError('');
+    setMessage('');
     setLoading(true);
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: callbackUrl() },
     });
     setLoading(false);
-    setMessage(error ? error.message : 'Check your email for the magic link!');
+    if (error) setError(error.message);
+    else setMessage('Check your email for the sign-in link. Open it in this same browser.');
   };
 
   const signInAsGuest = async () => {
-    await supabase.auth.signInAnonymously();
-    window.location.href = '/';
+    setError('');
+    const { error } = await supabase.auth.signInAnonymously();
+    if (error) {
+      setError('Guest sign-in is not enabled yet. Please use email or Google.');
+      return;
+    }
+    window.location.href = next;
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setSignedInAs(null);
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
+    <div className="min-h-[75vh] flex items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-cyan-600">Pradeshta</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Report · Track · Resolve
-          </p>
+          <p className="text-zinc-500 dark:text-zinc-400 mt-1">Report · Track · Resolve</p>
         </div>
+
+        {signedInAs && (
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 text-sm space-y-2">
+            <p>
+              Signed in as <span className="font-medium">{signedInAs}</span>
+            </p>
+            <div className="flex gap-3">
+              <a href={next} className="text-cyan-600 font-medium hover:underline">
+                Continue
+              </a>
+              <button onClick={signOut} className="text-zinc-500 hover:text-red-500">
+                Sign out
+              </button>
+            </div>
+          </div>
+        )}
 
         <button
           onClick={signInWithGoogle}
-          className="w-full flex items-center justify-center gap-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-3 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+          className="w-full flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-600 rounded-xl px-4 py-3 font-medium hover:bg-zinc-50 dark:hover:bg-zinc-700 transition"
         >
-          {/* TODO: Google icon */}
           Continue with Google
         </button>
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-300 dark:border-gray-700" />
+            <div className="w-full border-t border-zinc-300 dark:border-zinc-700" />
           </div>
           <div className="relative flex justify-center text-sm">
-            <span className="px-2 bg-white dark:bg-gray-950 text-gray-500">or</span>
+            <span className="px-2 bg-zinc-50 dark:bg-zinc-950 text-zinc-500">or</span>
           </div>
         </div>
 
@@ -64,7 +113,7 @@ export default function LoginPage() {
             placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className="w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
           />
           <button
             onClick={signInWithEmail}
@@ -75,13 +124,12 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {message && (
-          <p className="text-sm text-center text-green-600">{message}</p>
-        )}
+        {message && <p className="text-sm text-center text-green-600">{message}</p>}
+        {error && <p className="text-sm text-center text-red-600">{error}</p>}
 
         <button
           onClick={signInAsGuest}
-          className="w-full text-sm text-gray-500 hover:text-cyan-600 transition"
+          className="w-full text-sm text-zinc-500 hover:text-cyan-600 transition"
         >
           Report as Guest →
         </button>
