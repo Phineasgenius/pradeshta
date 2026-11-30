@@ -76,9 +76,9 @@ export function AdminDashboardView({
           prev
             .map((o) => {
               if (o.id === officerId) {
-                if (action === 'approve') return { ...o, approval_status: 'approved' };
-                if (action === 'reject') return { ...o, approval_status: 'rejected', role: 'citizen' };
-                if (action === 'revoke') return { ...o, approval_status: 'rejected', role: 'citizen' };
+                if (action === 'approve') return { ...o, approval_status: 'approved' as const };
+                if (action === 'reject') return { ...o, approval_status: 'rejected' as const, role: 'citizen' };
+                if (action === 'revoke') return { ...o, approval_status: 'rejected' as const, role: 'citizen' };
               }
               return o;
             })
