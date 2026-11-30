@@ -7,16 +7,24 @@ import { triggerSweep } from '@/lib/lazy/sweep';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const page = parseInt(searchParams.get('page') || '1');
-  const limit = parseInt(searchParams.get('limit') || '20');
+  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
+  const limit = Math.max(1, Math.min(100, parseInt(searchParams.get('limit') || '20', 10)));
+  const category = searchParams.get('category');
+  const status = searchParams.get('status');
   const offset = (page - 1) * limit;
 
   const supabase = await createClient();
 
-  // TODO: Add filters (category, status, location-based)
-  const { data, error } = await supabase
-    .from('issues_ranked')
-    .select('*')
+  let query = supabase.from('issues_ranked').select('*', { count: 'exact' });
+
+  if (category && category !== 'all') {
+    query = query.eq('category', category);
+  }
+  if (status && status !== 'all') {
+    query = query.eq('status', status);
+  }
+
+  const { data, count, error } = await query
     .order('priority_score', { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -27,7 +35,13 @@ export async function GET(request: Request) {
   // Trigger sweep in background
   triggerSweep().catch(console.error);
 
-  return NextResponse.json({ issues: data, page, limit });
+  return NextResponse.json({
+    issues: data || [],
+    totalCount: count ?? (data?.length || 0),
+    page,
+    limit,
+    hasMore: count ? offset + (data?.length || 0) < count : false,
+  });
 }
 
 export async function POST(request: Request) {
@@ -147,7 +161,28 @@ export async function POST(request: Request) {
       changed_by: user.id,
     });
 
-    // TODO: Award points to reporter
+    // Award points to reporter
+    const { awardPoints } = await import('@/lib/points');
+    awardPoints(user.id, 'REPORT_ISSUE').catch(console.error);
+
+    // Send assignment notification email to department if assigned
+    if (departmentId) {
+      const { data: dept } = await admin
+        .from('departments')
+        .select('contact_email, name')
+        .eq('id', departmentId)
+        .single();
+
+      if (dept?.contact_email) {
+        const { sendAssignmentEmail } = await import('@/lib/notifications/email');
+        sendAssignmentEmail(
+          dept.contact_email,
+          issue.id,
+          category,
+          description
+        ).catch(console.error);
+      }
+    }
 
     triggerSweep().catch(console.error);
     return NextResponse.json({ issue }, { status: 201 });

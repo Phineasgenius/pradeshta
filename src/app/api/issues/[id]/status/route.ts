@@ -51,7 +51,7 @@ export async function POST(
 
   const { data: issue } = await admin
     .from('issues')
-    .select('status, department_id')
+    .select('status, department_id, reporter_id')
     .eq('id', id)
     .single();
 
@@ -69,7 +69,16 @@ export async function POST(
 
   const update: Record<string, unknown> = { status };
   if (status === 'pending_verification') {
-    const verifyHours = 72; // TODO: Read from app_config
+    let verifyHours = 72;
+    const { data: config } = await admin
+      .from('app_config')
+      .select('value')
+      .eq('key', 'verify_window_hours')
+      .single();
+    if (config?.value) {
+      verifyHours = parseInt(config.value, 10) || 72;
+    }
+
     const deadline = new Date();
     deadline.setHours(deadline.getHours() + verifyHours);
     update.verify_deadline = deadline.toISOString();
@@ -94,6 +103,28 @@ export async function POST(
     after_photo_url: afterPhotoUrl || null,
     changed_by: user.id,
   });
+
+  // If resolved, award points to the reporter
+  if (status === 'resolved' && issue.reporter_id) {
+    const { awardPoints } = await import('@/lib/points');
+    awardPoints(issue.reporter_id, 'ISSUE_RESOLVED').catch(console.error);
+  }
+
+  // Send status update notification to reporter
+  if (issue.reporter_id) {
+    try {
+      const { data: reporterUser } = await admin.auth.admin.getUserById(issue.reporter_id);
+      if (reporterUser?.user?.email) {
+        const { sendStatusUpdateEmail } = await import('@/lib/notifications/email');
+        sendStatusUpdateEmail(
+          reporterUser.user.email,
+          id,
+          status,
+          note
+        ).catch(console.error);
+      }
+    } catch (_) {}
+  }
 
   triggerSweep().catch(console.error);
   return NextResponse.json({ success: true });

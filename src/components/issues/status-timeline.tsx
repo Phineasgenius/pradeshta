@@ -20,7 +20,17 @@ export function StatusTimeline({ history }: StatusTimelineProps) {
           <div className="pb-4">
             <p className="text-sm font-medium capitalize">{entry.status.replace('_', ' ')}</p>
             {entry.note && <p className="text-xs text-gray-500 mt-0.5">{entry.note}</p>}
-            <p className="text-xs text-gray-400 mt-0.5">
+            {entry.after_photo_url && (
+              <div className="mt-2">
+                <span className="text-[10px] uppercase font-bold text-green-600 block mb-1">After-Photo (Resolution Evidence):</span>
+                <img
+                  src={entry.after_photo_url}
+                  alt="Resolution proof"
+                  className="h-28 w-44 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700"
+                />
+              </div>
+            )}
+            <p className="text-xs text-gray-400 mt-1">
               {new Date(entry.created_at).toLocaleString()}
             </p>
           </div>

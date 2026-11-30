@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslation } from '@/lib/i18n/context';
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { t } = useTranslation();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
+    <nav className="fixed bottom-0 left-0 right-0 z-[1050] md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
       <div className="flex items-center justify-around h-16 px-2">
         <Link
           href="/"
@@ -18,7 +20,7 @@ export function BottomNav() {
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
           </svg>
-          <span>Home</span>
+          <span>{t('nav.home', 'Home')}</span>
         </Link>
 
         <Link
@@ -30,20 +32,20 @@ export function BottomNav() {
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
           </svg>
-          <span>Feed</span>
+          <span>{t('nav.feed', 'Feed')}</span>
         </Link>
 
         <Link
           href="/report"
           className="flex flex-col items-center -mt-5"
-          aria-label="Report an issue"
+          aria-label={t('report.title', 'Report an Issue')}
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cyan-600 hover:bg-cyan-700 text-white shadow-lg shadow-cyan-600/25 transition">
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
           </span>
-          <span className="mt-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">Report</span>
+          <span className="mt-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">{t('nav.report', 'Report')}</span>
         </Link>
 
         <Link
@@ -55,7 +57,7 @@ export function BottomNav() {
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
-          <span>Reports</span>
+          <span>{t('nav.myReports', 'Reports')}</span>
         </Link>
 
         <Link
@@ -67,7 +69,7 @@ export function BottomNav() {
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
-          <span>Profile</span>
+          <span>{t('nav.profile', 'Profile')}</span>
         </Link>
       </div>
     </nav>

@@ -28,7 +28,51 @@ export async function triggerSweep(): Promise<{ ran: boolean; processed: number 
     return { ran: true, processed: 0 };
   }
 
-  return { ran: true, processed: data as number };
+  const processedCount = (data as number) || 0;
+
+  // If issues were escalated by sweep, send escalation emails
+  if (processedCount > 0) {
+    try {
+      const { data: escalatedIssues } = await supabase
+        .from('issues')
+        .select('id, category, description, department_id')
+        .not('escalated_at', 'is', null)
+        .is('notified_at', null)
+        .limit(20);
+
+      if (escalatedIssues && escalatedIssues.length > 0) {
+        const { sendEscalationEmail } = await import('@/lib/notifications/email');
+        for (const issue of escalatedIssues) {
+          if (issue.department_id) {
+            const { data: dept } = await supabase
+              .from('departments')
+              .select('contact_email')
+              .eq('id', issue.department_id)
+              .single();
+
+            if (dept?.contact_email) {
+              await sendEscalationEmail(
+                dept.contact_email,
+                issue.id,
+                issue.category || 'civic_issue',
+                issue.description
+              );
+            }
+          }
+
+          // Mark notified
+          await supabase
+            .from('issues')
+            .update({ notified_at: new Date().toISOString() })
+            .eq('id', issue.id);
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to dispatch escalation emails:', e);
+    }
+  }
+
+  return { ran: true, processed: processedCount };
 }
 
 /**

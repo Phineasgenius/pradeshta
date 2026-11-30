@@ -1,7 +1,112 @@
 {
-  "app": { "name": "Pradeshta", "tagline": "Report · Track · Resolve" },
-  "nav": { "home": "Home", "report": "Report", "feed": "Feed", "myReports": "My Reports", "profile": "Profile", "login": "Login" },
-  "report": { "title": "Report an Issue", "takePhoto": "Take Photo", "submitting": "Submitting...", "submit": "Submit Report", "queued": "Saved offline — will sync when connected" },
-  "issues": { "upvote": "Upvote", "downvote": "Downvote", "confirmFix": "Confirm Fix", "disputeFix": "Dispute Fix", "status": "Status", "reported": "Reported", "assigned": "Assigned", "inProgress": "In Progress", "pendingVerification": "Pending Verification", "resolved": "Resolved", "reopened": "Reopened", "overdue": "Overdue" },
-  "auth": { "signInGoogle": "Continue with Google", "signInEmail": "Sign in with email", "guestReport": "Report as Guest", "signOut": "Sign Out" }
+  "app": {
+    "name": "Pradeshta",
+    "tagline": "Report · Track · Resolve"
+  },
+  "nav": {
+    "home": "Home",
+    "map": "Map",
+    "feed": "Feed",
+    "report": "Report",
+    "myReports": "My Reports",
+    "profile": "Profile",
+    "login": "Login",
+    "signIn": "Sign In"
+  },
+  "feed": {
+    "title": "Community Issue Feed",
+    "subtitle": "Explore civic issues filed by citizens, sort by urgency, and upvote fixes.",
+    "all": "All",
+    "open": "Open",
+    "assigned": "Assigned",
+    "inProgress": "In Progress",
+    "needsVerification": "Needs Verification",
+    "resolved": "Resolved",
+    "category": "Category:",
+    "allCategories": "All Categories",
+    "sortBy": "Sort by:",
+    "priorityScore": "Priority Score",
+    "netVotes": "Net Upvotes",
+    "mostRecent": "Most Recent",
+    "loadMore": "Load More Issues",
+    "loading": "Loading issues...",
+    "noIssues": "No matching issues found",
+    "noIssuesDesc": "Try adjusting your category or status filters to see more results."
+  },
+  "report": {
+    "title": "Report an Issue",
+    "takePhoto": "Take Photo",
+    "submitting": "Submitting...",
+    "submit": "Submit Report",
+    "queued": "Saved offline — will sync automatically when connected",
+    "gpsAcquiring": "📍 Acquiring your GPS location...",
+    "gpsAttached": "📍 GPS Attached:",
+    "gpsDefault": "📍 Default GPS Location: Bangalore (12.9716, 77.5946)",
+    "directCamera": "Direct camera capture only. Photos are automatically compressed before upload.",
+    "analyzingTitle": "Analyzing Photo with AI",
+    "analyzingDesc": "Validating civic issue, detecting category, and assessing severity...",
+    "successTitle": "Issue Reported Successfully!",
+    "successDesc": "Your report has been auto-routed to the responsible municipal department.",
+    "viewDetails": "View Issue Details",
+    "backHome": "Back to Home Map"
+  },
+  "myReports": {
+    "title": "My Reports",
+    "subtitle": "Track progress and community confirmations on issues you reported",
+    "newReport": "+ New Report",
+    "totalFiled": "Total Filed",
+    "pending": "Pending",
+    "resolved": "Resolved",
+    "noReports": "You haven't reported any issues yet.",
+    "reportFirst": "Report Your First Issue (+10 pts)",
+    "signInRequired": "Sign In Required",
+    "signInRequiredDesc": "Sign in with your account or guest profile to view and track your reported issues."
+  },
+  "profile": {
+    "title": "Citizen Profile",
+    "activeCitizen": "Active Citizen",
+    "citizenPoints": "Citizen Points",
+    "badgesUnlocked": "Badges Unlocked",
+    "availableBadges": "Civic Badges",
+    "signOut": "Sign Out of Account",
+    "guestAccount": "Guest Anonymous Account",
+    "signInRequired": "Sign In Required",
+    "signInRequiredDesc": "Sign in or continue as guest to view your points, badges, and civic rank."
+  },
+  "verify": {
+    "title": "Pending Citizen Verification",
+    "desc": "The assigned department officer has marked this issue as resolved. Please confirm if the problem is fixed on the ground.",
+    "rule": "Rule: 3 citizen confirmations resolve it permanently. 2 disputes reopen the issue for the department.",
+    "confirmBtn": "Confirm Fixed ✅ (+5 pts)",
+    "disputeBtn": "Dispute Resolution ⚠️",
+    "confirmedMsg": "You confirmed this issue is fixed",
+    "disputedMsg": "You disputed this resolution",
+    "thankYou": "Thank you for verifying civic resolution on the ground."
+  },
+  "auth": {
+    "signInTitle": "Pradeshta",
+    "signInTagline": "Report · Track · Resolve",
+    "signInGoogle": "Continue with Google",
+    "signInEmail": "Sign in with email",
+    "sending": "Sending...",
+    "guestReport": "Report as Guest →",
+    "or": "or",
+    "emailPlaceholder": "Email address",
+    "checkEmail": "Check your email for the magic link!",
+    "signOut": "Sign Out"
+  },
+  "issues": {
+    "upvote": "Upvote",
+    "downvote": "Downvote",
+    "confirmFix": "Confirm Fix",
+    "disputeFix": "Dispute Fix",
+    "status": "Status",
+    "reported": "Reported",
+    "assigned": "Assigned",
+    "inProgress": "In Progress",
+    "pendingVerification": "Pending Verification",
+    "resolved": "Resolved",
+    "reopened": "Reopened",
+    "overdue": "Overdue"
+  }
 }

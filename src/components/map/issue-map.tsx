@@ -8,6 +8,7 @@ interface IssueMapProps {
   zoom?: number;
   children?: React.ReactNode;
   className?: string;
+  issues?: import('@/types').Issue[];
 }
 
 const MapInner = dynamic(() => import('./map-inner'), {

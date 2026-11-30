@@ -2,9 +2,26 @@
 // TODO: Add offline asset caching strategy (precache app shell, runtime cache API responses)
 
 const CACHE_NAME = 'pradeshta-v1';
+const PRECACHE_ASSETS = [
+  '/',
+  '/feed',
+  '/report',
+  '/my-reports',
+  '/profile',
+  '/login',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+];
 
 self.addEventListener('install', (event) => {
-  // Skip waiting to activate immediately
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_ASSETS).catch((err) => {
+        console.warn('Some precache assets could not be cached immediately:', err);
+      })
+    )
+  );
   self.skipWaiting();
 });
 

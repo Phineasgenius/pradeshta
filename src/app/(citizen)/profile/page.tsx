@@ -1,24 +1,45 @@
-export default function ProfilePage() {
-  // TODO: Fetch user profile, badges from Supabase
+import { createClient } from '@/lib/supabase/server';
+import { ProfileView } from '@/components/profile/profile-view';
+import type { Badge as BadgeType, Profile, UserBadge } from '@/types';
+
+export default async function ProfilePage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let profile: Profile | null = null;
+  let allBadges: BadgeType[] = [];
+  let earnedBadgeIds: string[] = [];
+
+  if (user) {
+    const { data: profileData } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single();
+    profile = profileData as Profile;
+
+    const { data: allBadgesData } = await supabase
+      .from('badges')
+      .select('*')
+      .order('points_required', { ascending: true });
+    allBadges = (allBadgesData || []) as BadgeType[];
+
+    const { data: userBadgesData } = await supabase
+      .from('user_badges')
+      .select('*')
+      .eq('user_id', user.id);
+
+    earnedBadgeIds = (userBadgesData || []).map((ub: UserBadge) => ub.badge_id);
+  }
+
   return (
-    <div className="p-4 space-y-6">
-      <h1 className="text-xl font-bold">Profile</h1>
-
-      <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-4 space-y-2">
-        <div className="h-16 w-16 bg-cyan-100 dark:bg-cyan-900 rounded-full flex items-center justify-center text-2xl">
-          👤
-        </div>
-        <p className="font-medium">User Name</p>
-        <p className="text-sm text-gray-500">0 points</p>
-      </div>
-
-      <div>
-        <h2 className="font-semibold mb-2">Badges</h2>
-        <p className="text-sm text-gray-500">No badges earned yet.</p>
-      </div>
-
-      {/* TODO: Language setting */}
-      {/* TODO: Sign out button */}
-    </div>
+    <ProfileView
+      user={user}
+      profile={profile}
+      allBadges={allBadges}
+      earnedBadgeIds={earnedBadgeIds}
+    />
   );
 }

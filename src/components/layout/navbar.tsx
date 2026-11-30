@@ -2,30 +2,41 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslation } from '@/lib/i18n/context';
 import { ThemeToggle } from './theme-toggle';
 import { LanguageSwitcher } from './language-switcher';
 
-const navLinks = [
-  { href: '/', label: 'Map' },
-  { href: '/feed', label: 'Feed' },
-  { href: '/report', label: 'Report' },
-  { href: '/my-reports', label: 'My Reports' },
-];
-
 export function Navbar() {
   const pathname = usePathname();
+  const { t } = useTranslation();
+
+  const navLinks = [
+    { href: '/', label: t('nav.map', 'Map') },
+    { href: '/feed', label: t('nav.feed', 'Feed') },
+    { href: '/report', label: t('nav.report', 'Report') },
+    { href: '/my-reports', label: t('nav.myReports', 'My Reports') },
+  ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-cyan-500" />
-          <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Pradeshta
-          </span>
-          <span className="hidden lg:inline text-xs text-zinc-400 dark:text-zinc-500">
-            · Report · Track · Resolve
-          </span>
+    <header className="sticky top-0 z-[1050] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+        {/* Brand Logo */}
+        <Link
+          href="/"
+          className="flex items-center gap-2 group py-1"
+          aria-label={t('app.name', 'Pradeshta')}
+        >
+          <img
+            src="/logo.png"
+            alt="Pradeshta"
+            className="h-10 md:h-12 w-auto object-contain dark:hidden transition group-hover:opacity-90"
+          />
+          <img
+            src="/logo-dark.png"
+            alt="Pradeshta"
+            className="h-10 md:h-12 w-auto object-contain hidden dark:block transition group-hover:opacity-90"
+          />
+          <span className="sr-only">{t('app.name', 'Pradeshta')}</span>
         </Link>
 
         {/* Desktop links */}
@@ -55,7 +66,7 @@ export function Navbar() {
             href="/login"
             className="hidden sm:inline-flex items-center rounded-lg bg-cyan-600 hover:bg-cyan-700 px-3.5 py-1.5 text-sm font-medium text-white transition"
           >
-            Sign in
+            {t('nav.signIn', 'Sign in')}
           </Link>
         </div>
       </div>

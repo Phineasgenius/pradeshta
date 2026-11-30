@@ -22,11 +22,15 @@ const CARTO_ATTRIBUTION =
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+import { MapMarker } from './map-marker';
+import type { Issue } from '@/types';
+
 interface MapInnerProps {
   center?: LatLng;
   zoom?: number;
   children?: React.ReactNode;
   className?: string;
+  issues?: Issue[];
 }
 
 export default function MapInner({
@@ -34,6 +38,7 @@ export default function MapInner({
   zoom = 13,
   children,
   className,
+  issues = [],
 }: MapInnerProps) {
   const { theme } = useTheme();
   const [cartoFailed, setCartoFailed] = useState(false);
@@ -64,6 +69,9 @@ export default function MapInner({
             : undefined
         }
       />
+      {issues.map((issue) => (
+        <MapMarker key={issue.id} issue={issue} />
+      ))}
       {children}
     </MapContainer>
   );

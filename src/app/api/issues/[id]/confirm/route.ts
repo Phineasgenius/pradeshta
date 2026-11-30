@@ -34,6 +34,10 @@ export async function POST(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  // Award points to citizen for participating in community verification
+  const { awardPoints } = await import('@/lib/points');
+  awardPoints(user.id, 'CONFIRMATION').catch(console.error);
+
   await refreshIssue(id);
   return NextResponse.json({ success: true });
 }

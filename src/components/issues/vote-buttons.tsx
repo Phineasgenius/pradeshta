@@ -14,26 +14,34 @@ export function VoteButtons({ issueId, upvotes, downvotes, userVote: initialVote
   const [counts, setCounts] = useState({ up: upvotes, down: downvotes });
 
   const vote = async (value: 1 | -1) => {
-    // TODO: Call /api/issues/[id]/vote
     try {
-      const res = await fetch(`/api/issues/${issueId}/vote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value }),
-      });
-
-      if (res.ok) {
-        if (userVote === value) {
-          // Toggle off — TODO: implement DELETE
+      if (userVote === value) {
+        // Toggle off - unvote
+        const res = await fetch(`/api/issues/${issueId}/vote`, {
+          method: 'DELETE',
+        });
+        if (res.ok) {
           setUserVote(null);
-        } else {
-          setUserVote(value);
+          setCounts((prev) => ({
+            up: value === 1 ? Math.max(0, prev.up - 1) : prev.up,
+            down: value === -1 ? Math.max(0, prev.down - 1) : prev.down,
+          }));
         }
-        // TODO: Refresh actual counts from server
-        setCounts((prev) => ({
-          up: value === 1 ? prev.up + 1 : prev.up,
-          down: value === -1 ? prev.down + 1 : prev.down,
-        }));
+      } else {
+        const res = await fetch(`/api/issues/${issueId}/vote`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ value }),
+        });
+
+        if (res.ok) {
+          const oldVote = userVote;
+          setUserVote(value);
+          setCounts((prev) => ({
+            up: value === 1 ? prev.up + 1 : oldVote === 1 ? prev.up - 1 : prev.up,
+            down: value === -1 ? prev.down + 1 : oldVote === -1 ? prev.down - 1 : prev.down,
+          }));
+        }
       }
     } catch (err) {
       console.error('Vote error:', err);
