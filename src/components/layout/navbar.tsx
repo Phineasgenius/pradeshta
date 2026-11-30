@@ -1,7 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/client';
 import { useTranslation } from '@/lib/i18n/context';
 import { ThemeToggle } from './theme-toggle';
 import { LanguageSwitcher } from './language-switcher';
@@ -9,6 +12,20 @@ import { LanguageSwitcher } from './language-switcher';
 export function Navbar() {
   const pathname = usePathname();
   const { t } = useTranslation();
+  const router = useRouter();
+  const [supabase] = useState(() => createClient());
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setUser(session?.user ?? null);
+      router.refresh();
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [supabase, router]);
+
+  const signedIn = !!user && !user.is_anonymous;
 
   const navLinks = [
     { href: '/', label: t('nav.map', 'Map') },
@@ -62,12 +79,21 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
           <ThemeToggle />
-          <Link
-            href="/login"
-            className="hidden sm:inline-flex items-center rounded-lg bg-cyan-600 hover:bg-cyan-700 px-3.5 py-1.5 text-sm font-medium text-white transition"
-          >
-            {t('nav.signIn', 'Sign in')}
-          </Link>
+          {signedIn ? (
+            <Link
+              href="/profile"
+              className="hidden sm:inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700 px-3.5 py-1.5 text-sm font-medium hover:border-cyan-500/50 transition"
+            >
+              {t('nav.profile', 'Profile')}
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center rounded-lg bg-cyan-600 hover:bg-cyan-700 px-3.5 py-1.5 text-sm font-medium text-white transition"
+            >
+              {t('nav.signIn', 'Sign in')}
+            </Link>
+          )}
         </div>
       </div>
     </header>
