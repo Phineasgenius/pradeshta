@@ -1,8 +1,11 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n/context';
+import { createClient } from '@/lib/supabase/client';
+import { UserAvatar } from '@/components/ui/avatar';
 
 const navIconPaths: Record<string, string> = {
   home: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
@@ -16,9 +19,10 @@ interface NavItemProps {
   label: string;
   icon: string;
   active: boolean;
+  avatarUrl?: string | null;
 }
 
-function NavItem({ href, label, icon, active }: NavItemProps) {
+function NavItem({ href, label, icon, active, avatarUrl }: NavItemProps) {
   return (
     <Link
       href={href}
@@ -35,9 +39,13 @@ function NavItem({ href, label, icon, active }: NavItemProps) {
             : 'group-active:bg-zinc-100 dark:group-active:bg-zinc-800'
         }`}
       >
-        <svg className="h-[22px] w-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active ? 2 : 1.6}>
-          <path strokeLinecap="round" strokeLinejoin="round" d={icon} />
-        </svg>
+        {href === '/profile' ? (
+          <UserAvatar src={avatarUrl} size="sm" className="h-[22px] w-[22px]" />
+        ) : (
+          <svg className="h-[22px] w-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active ? 2 : 1.6}>
+            <path strokeLinecap="round" strokeLinejoin="round" d={icon} />
+          </svg>
+        )}
       </span>
       <span className={`text-[10px] leading-tight ${active ? 'font-semibold' : 'font-medium'}`}>
         {label}
@@ -49,6 +57,38 @@ function NavItem({ href, label, icon, active }: NavItemProps) {
 export function BottomNav() {
   const pathname = usePathname();
   const { t } = useTranslation();
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user;
+      if (u && !u.is_anonymous) {
+        const metaPfp = (u.user_metadata?.avatar_url as string) || (u.user_metadata?.picture as string) || null;
+        if (metaPfp) setUserAvatar(metaPfp);
+
+        supabase
+          .from('profiles')
+          .select('avatar_url')
+          .eq('id', u.id)
+          .maybeSingle()
+          .then(({ data: prof }) => {
+            if (prof?.avatar_url) setUserAvatar(prof.avatar_url);
+          });
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      const u = session?.user;
+      if (u && !u.is_anonymous) {
+        const metaPfp = (u.user_metadata?.avatar_url as string) || (u.user_metadata?.picture as string) || null;
+        if (metaPfp) setUserAvatar(metaPfp);
+      } else {
+        setUserAvatar(null);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
 
   const items = [
     { href: '/', label: t('nav.home', 'Home'), icon: navIconPaths.home },
@@ -100,6 +140,7 @@ export function BottomNav() {
               label={item.label}
               icon={item.icon}
               active={pathname === item.href}
+              avatarUrl={item.href === '/profile' ? userAvatar : undefined}
             />
           ))}
         </div>

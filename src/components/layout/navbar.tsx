@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useTranslation } from '@/lib/i18n/context';
 import { ThemeToggle } from './theme-toggle';
 import { LanguageSwitcher } from './language-switcher';
+import { UserAvatar } from '@/components/ui/avatar';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -16,19 +17,29 @@ export function Navbar() {
   const [supabase] = useState(() => createClient());
   const [user, setUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       const u = data.user;
       setUser(u);
       if (u && !u.is_anonymous) {
+        const metaPfp = (u.user_metadata?.avatar_url as string) || (u.user_metadata?.picture as string) || null;
+        if (metaPfp) setUserAvatar(metaPfp);
+        if (u.user_metadata?.full_name || u.user_metadata?.name) {
+          setUserName(u.user_metadata.full_name || u.user_metadata.name);
+        }
+
         supabase
           .from('profiles')
-          .select('role')
+          .select('role, avatar_url, name')
           .eq('id', u.id)
-          .single()
+          .maybeSingle()
           .then(({ data: prof }) => {
             if (prof?.role) setUserRole(prof.role);
+            if (prof?.avatar_url) setUserAvatar(prof.avatar_url);
+            if (prof?.name) setUserName(prof.name);
           });
       }
     });
@@ -37,16 +48,26 @@ export function Navbar() {
       const u = session?.user ?? null;
       setUser(u);
       if (u && !u.is_anonymous) {
+        const metaPfp = (u.user_metadata?.avatar_url as string) || (u.user_metadata?.picture as string) || null;
+        if (metaPfp) setUserAvatar(metaPfp);
+        if (u.user_metadata?.full_name || u.user_metadata?.name) {
+          setUserName(u.user_metadata.full_name || u.user_metadata.name);
+        }
+
         supabase
           .from('profiles')
-          .select('role')
+          .select('role, avatar_url, name')
           .eq('id', u.id)
-          .single()
+          .maybeSingle()
           .then(({ data: prof }) => {
             if (prof?.role) setUserRole(prof.role);
+            if (prof?.avatar_url) setUserAvatar(prof.avatar_url);
+            if (prof?.name) setUserName(prof.name);
           });
       } else {
         setUserRole(null);
+        setUserAvatar(null);
+        setUserName(null);
       }
       router.refresh();
     });
@@ -137,10 +158,10 @@ export function Navbar() {
           {signedIn ? (
             <Link
               href="/profile"
-              className="inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 sm:px-4 sm:py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 p-1 sm:px-3 sm:py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200 shadow-sm"
             >
-              <span className="hidden sm:inline">{t('nav.profile', 'Profile')}</span>
-              <span className="sm:hidden text-xs">👤</span>
+              <UserAvatar src={userAvatar} name={userName || user?.email} size="sm" className="h-6 w-6 sm:h-7 sm:w-7" />
+              <span className="hidden sm:inline text-xs font-semibold">{userName || user?.email?.split('@')[0] || t('nav.profile', 'Profile')}</span>
             </Link>
           ) : (
             <div className="flex items-center gap-1">

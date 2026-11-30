@@ -53,26 +53,40 @@ export default async function AdminDashboardPage() {
     .select('id, points')
     .eq('role', 'citizen');
 
-  // Fetch officers & pending requests
-  const { data: officersData } = await admin
-    .from('profiles')
-    .select(`
-      id,
-      name,
-      role,
-      approval_status,
-      badge_id,
-      designation,
-      department_id,
-      created_at,
-      departments (id, name)
-    `)
-    .in('role', ['officer', 'dept_admin'])
-    .order('created_at', { ascending: false });
+  // Fetch officers & pending requests with resilient join fallback
+  let officersData: any[] = [];
+  try {
+    const { data: oData, error: oError } = await admin
+      .from('profiles')
+      .select(`
+        id,
+        name,
+        role,
+        approval_status,
+        badge_id,
+        designation,
+        department_id,
+        created_at,
+        departments (id, name)
+      `)
+      .in('role', ['officer', 'dept_admin'])
+      .order('created_at', { ascending: false });
+
+    if (oData && !oError) {
+      officersData = oData;
+    } else {
+      const { data: fallbackO } = await admin
+        .from('profiles')
+        .select('id, name, role, department_id, created_at')
+        .in('role', ['officer', 'dept_admin'])
+        .order('created_at', { ascending: false });
+      officersData = fallbackO || [];
+    }
+  } catch (_) {}
 
   const issues = (issuesData || []) as Issue[];
   const departments = (deptsData || []) as Department[];
-  const officers = (officersData || []) as any[];
+  const officers = officersData;
   const totalCitizens = citizenProfiles?.length || 0;
   const totalPoints = citizenProfiles?.reduce((acc, p) => acc + (p.points || 0), 0) || 0;
 

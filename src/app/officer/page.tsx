@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { IssueMap } from '@/components/map/issue-map';
@@ -9,6 +11,10 @@ import type { IssueRanked } from '@/types';
 export const dynamic = 'force-dynamic';
 
 export default async function OfficerDashboard() {
+  const cookieStore = await cookies();
+  const officerCookieId = cookieStore.get('pradeshta_officer_access')?.value;
+  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+
   const supabase = await createClient();
   const admin = createAdminClient();
 
@@ -16,11 +22,55 @@ export default async function OfficerDashboard() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('role, department_id, name, designation, badge_id')
-    .eq('id', user?.id || '')
-    .single();
+  const effectiveUserId = user?.id || officerCookieId;
+
+  if (!effectiveUserId && !hasAdminCookie) {
+    redirect('/officer/login');
+  }
+
+  let profile: any = null;
+  if (effectiveUserId) {
+    const { data: p } = await admin
+      .from('profiles')
+      .select('role, department_id, name, designation, badge_id, approval_status')
+      .eq('id', effectiveUserId)
+      .maybeSingle();
+    profile = p;
+  }
+
+  if (!hasAdminCookie && (!profile || !['officer', 'dept_admin', 'admin'].includes(profile.role))) {
+    redirect('/officer/login');
+  }
+
+  // Pending approval screen
+  if (profile?.role === 'officer' && profile?.approval_status === 'pending') {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-zinc-900/80 p-8 shadow-sm space-y-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 mx-auto text-2xl">
+            ⏳
+          </div>
+          <h1 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+            Officer Verification Pending
+          </h1>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            Your officer account registration for <strong>{profile.name || user?.email || 'Officer'}</strong> is awaiting administrator approval.
+          </p>
+          <div className="rounded-xl bg-zinc-50 dark:bg-zinc-800/50 p-3 text-[11px] text-zinc-500 text-left space-y-1">
+            <p>• Account status: <strong className="text-amber-600 dark:text-amber-400">Under Review</strong></p>
+            <p>• Notification dispatched to <strong>pradeshta.demo@gmail.com</strong></p>
+            <p>• You will have immediate ticket dispatch access once approved</p>
+          </div>
+          <a
+            href="/"
+            className="inline-block w-full rounded-full border border-zinc-200 dark:border-zinc-700 py-2.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 transition"
+          >
+            ← Return to Citizen Map
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   let departmentName = 'All Municipal Departments';
   if (profile?.department_id) {
@@ -28,21 +78,34 @@ export default async function OfficerDashboard() {
       .from('departments')
       .select('name')
       .eq('id', profile.department_id)
-      .single();
+      .maybeSingle();
     if (dept?.name) departmentName = dept.name;
   }
 
-  // Query issues (include both primary and secondary assignments)
-  const { data: issuesData } = await admin
+  // Query issues (include both primary and secondary assignments with fallback)
+  let allIssues: IssueRanked[] = [];
+  const { data: issuesData, error: issuesError } = await admin
     .from('issues_ranked')
     .select('*')
     .order('priority_score', { ascending: false });
 
-  let allIssues = (issuesData || []) as IssueRanked[];
+  if (issuesData && !issuesError) {
+    allIssues = issuesData as IssueRanked[];
+  } else {
+    // Fallback to issues table directly if view is temporarily unmigrated
+    const { data: rawData } = await admin
+      .from('issues')
+      .select('*')
+      .order('created_at', { ascending: false });
+    allIssues = (rawData || []).map((i) => ({
+      ...i,
+      priority_score: (i.severity || 3) * 10,
+    })) as IssueRanked[];
+  }
 
   // Filter for this officer's department unless admin
   let issues = allIssues;
-  if (profile?.department_id && profile.role !== 'admin') {
+  if (profile?.department_id && profile.role !== 'admin' && !hasAdminCookie) {
     issues = allIssues.filter(
       (i) =>
         i.department_id === profile.department_id ||

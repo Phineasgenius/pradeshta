@@ -166,11 +166,22 @@ export async function POST(request: Request) {
     } catch (_) {}
   })();
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     status: approvalStatus,
     message:
       approvalStatus === 'approved'
         ? 'Officer access verified successfully.'
         : 'Request submitted for administrator review.',
   });
+
+  if (approvalStatus === 'approved' && targetUserId) {
+    response.cookies.set('pradeshta_officer_access', targetUserId, {
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7, // 7 days
+      httpOnly: true,
+      sameSite: 'lax',
+    });
+  }
+
+  return response;
 }

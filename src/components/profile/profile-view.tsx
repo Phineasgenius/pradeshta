@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslation } from '@/lib/i18n/context';
 import { SignOutButton } from '@/components/profile/sign-out-button';
 import { Badge as UiBadge } from '@/components/ui/badge';
+import { UserAvatar } from '@/components/ui/avatar';
 import type { Badge as BadgeType, Profile } from '@/types';
 
 interface ProfileViewProps {
@@ -51,17 +52,12 @@ export function ProfileView({
       {/* User Hero Card */}
       <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-5 space-y-4 shadow-sm">
         <div className="flex items-center gap-4">
-          <div className="h-16 w-16 bg-cyan-100 dark:bg-cyan-900/60 text-cyan-600 dark:text-cyan-400 rounded-2xl flex items-center justify-center text-3xl font-bold flex-shrink-0">
-            {profile?.avatar_url ? (
-              <img
-                src={profile.avatar_url}
-                alt="Avatar"
-                className="h-full w-full rounded-2xl object-cover"
-              />
-            ) : (
-              <span>👤</span>
-            )}
-          </div>
+          <UserAvatar
+            src={profile?.avatar_url || (user as any)?.user_metadata?.avatar_url || (user as any)?.user_metadata?.picture}
+            name={profile?.name || user.email}
+            size="xl"
+            className="h-16 w-16 shadow-sm"
+          />
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 truncate">

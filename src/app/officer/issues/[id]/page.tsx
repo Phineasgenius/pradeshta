@@ -18,13 +18,26 @@ export default async function OfficerIssueDetail({ params }: Props) {
   const { id } = await params;
   const admin = createAdminClient();
 
-  const { data: issueData, error: issueError } = await admin
+  let issueData: any = null;
+  const { data: rankedItem } = await admin
     .from('issues_ranked')
     .select('*')
     .eq('id', id)
-    .single();
+    .maybeSingle();
 
-  if (issueError || !issueData) {
+  if (rankedItem) {
+    issueData = rankedItem;
+  } else {
+    // Fallback to issues table directly
+    const { data: rawItem } = await admin
+      .from('issues')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    issueData = rawItem;
+  }
+
+  if (!issueData) {
     notFound();
   }
 
