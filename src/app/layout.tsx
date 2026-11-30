@@ -4,7 +4,20 @@ import { BottomNav } from '@/components/layout/bottom-nav';
 import { ToastProvider } from '@/components/ui/toast';
 import { I18nProvider } from '@/lib/i18n/context';
 import { OnlineSyncListener } from '@/components/layout/online-sync-listener';
+import {
+  Manrope,
+  Noto_Sans_Kannada,
+  Noto_Sans_Devanagari,
+  Noto_Sans_Bengali,
+  Noto_Sans_Gurmukhi,
+} from 'next/font/google';
 import './globals.css';
+
+const latin = Manrope({ subsets: ['latin'], variable: '--font-latin', display: 'swap' });
+const kn = Noto_Sans_Kannada({ subsets: ['kannada'], variable: '--font-kn', display: 'swap', preload: false });
+const hi = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-hi', display: 'swap', preload: false });
+const bn = Noto_Sans_Bengali({ subsets: ['bengali'], variable: '--font-bn', display: 'swap', preload: false });
+const pa = Noto_Sans_Gurmukhi({ subsets: ['gurmukhi'], variable: '--font-pa', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
   title: 'Pradeshta',
@@ -16,12 +29,12 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  themeColor: '#06b6d4',
+  themeColor: '#0f766e',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={`${latin.variable} ${kn.variable} ${hi.variable} ${bn.variable} ${pa.variable}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{

@@ -11,8 +11,8 @@ import { LanguageSwitcher } from './language-switcher';
 
 export function Navbar() {
   const pathname = usePathname();
-  const { t } = useTranslation();
   const router = useRouter();
+  const { t } = useTranslation();
   const [supabase] = useState(() => createClient());
   const [user, setUser] = useState<User | null>(null);
 
@@ -25,7 +25,7 @@ export function Navbar() {
     return () => sub.subscription.unsubscribe();
   }, [supabase, router]);
 
-  const signedIn = !!user && !user.is_anonymous;
+  const signedIn = !!user && !user.is_anonymous; // guests still see "Sign in"
 
   const navLinks = [
     { href: '/', label: t('nav.map', 'Map') },
@@ -35,28 +35,18 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-[1050] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        {/* Brand Logo */}
-        <Link
-          href="/"
-          className="flex items-center gap-2 group py-1"
-          aria-label={t('app.name', 'Pradeshta')}
-        >
-          <img
-            src="/logo.png"
-            alt="Pradeshta"
-            className="h-10 md:h-12 w-auto object-contain dark:hidden transition group-hover:opacity-90"
-          />
-          <img
-            src="/logo-dark.png"
-            alt="Pradeshta"
-            className="h-10 md:h-12 w-auto object-contain hidden dark:block transition group-hover:opacity-90"
-          />
-          <span className="sr-only">{t('app.name', 'Pradeshta')}</span>
+    <header className="sticky top-0 z-[1050] border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
+      {/* Phone: language | centred logo | theme. Desktop: logo | links | controls. */}
+      <div className="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 md:flex md:h-16 md:justify-between">
+        <div className="flex items-center justify-start md:hidden">
+          <LanguageSwitcher />
+        </div>
+
+        <Link href="/" className="flex items-center justify-self-center py-1" aria-label={t('app.name', 'Pradeshta')}>
+          <img src="/logo.png" alt="Pradeshta" className="h-8 w-auto object-contain md:h-10 dark:hidden" />
+          <img src="/logo-dark.png" alt="Pradeshta" className="hidden h-8 w-auto object-contain md:h-10 dark:block" />
         </Link>
 
-        {/* Desktop links */}
         <nav className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => {
             const active = pathname === link.href;
@@ -64,10 +54,10 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
                   active
-                    ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                    ? 'text-zinc-900 dark:text-zinc-50 bg-zinc-100 dark:bg-zinc-800'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >
                 {link.label}
@@ -76,20 +66,22 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher />
+        <div className="flex items-center justify-end gap-2">
+          <div className="hidden md:block">
+            <LanguageSwitcher />
+          </div>
           <ThemeToggle />
           {signedIn ? (
             <Link
               href="/profile"
-              className="hidden sm:inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700 px-3.5 py-1.5 text-sm font-medium hover:border-cyan-500/50 transition"
+              className="hidden md:inline-flex items-center rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
             >
               {t('nav.profile', 'Profile')}
             </Link>
           ) : (
             <Link
               href="/login"
-              className="hidden sm:inline-flex items-center rounded-lg bg-cyan-600 hover:bg-cyan-700 px-3.5 py-1.5 text-sm font-medium text-white transition"
+              className="hidden md:inline-flex items-center rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3.5 py-1.5 text-sm font-medium text-white dark:text-zinc-900 hover:opacity-90 transition"
             >
               {t('nav.signIn', 'Sign in')}
             </Link>

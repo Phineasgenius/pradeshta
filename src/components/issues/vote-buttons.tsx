@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslation } from '@/lib/i18n/context';
 
 interface VoteButtonsProps {
   issueId: string;
@@ -10,6 +11,7 @@ interface VoteButtonsProps {
 }
 
 export function VoteButtons({ issueId, upvotes, downvotes, userVote: initialVote }: VoteButtonsProps) {
+  const { t } = useTranslation();
   const [userVote, setUserVote] = useState(initialVote ?? null);
   const [counts, setCounts] = useState({ up: upvotes, down: downvotes });
 
@@ -48,27 +50,30 @@ export function VoteButtons({ issueId, upvotes, downvotes, userVote: initialVote
     }
   };
 
+  const base = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition';
+  const idle = 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800';
+
   return (
     <div className="flex items-center gap-2">
       <button
         onClick={() => vote(1)}
-        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm transition ${
-          userVote === 1
-            ? 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400'
-            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-        }`}
+        aria-label={t('issues.upvote', 'Upvote')}
+        className={`${base} ${userVote === 1 ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900' : idle}`}
       >
-        👍 {counts.up}
+        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+        </svg>
+        {counts.up}
       </button>
       <button
         onClick={() => vote(-1)}
-        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm transition ${
-          userVote === -1
-            ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
-            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-        }`}
+        aria-label={t('issues.downvote', 'Downvote')}
+        className={`${base} ${userVote === -1 ? 'border-red-600 bg-red-600 text-white' : idle}`}
       >
-        👎 {counts.down}
+        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+        {counts.down}
       </button>
     </div>
   );

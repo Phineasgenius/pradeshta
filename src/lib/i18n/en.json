@@ -48,7 +48,27 @@
     "successTitle": "Issue Reported Successfully!",
     "successDesc": "Your report has been auto-routed to the responsible municipal department.",
     "viewDetails": "View Issue Details",
-    "backHome": "Back to Home Map"
+    "backHome": "Back to Home Map",
+    "category": "Category",
+    "severity": "Severity",
+    "description": "Description",
+    "describeIssue": "Describe the issue",
+    "retake": "Retake",
+    "fallbackNotice": "Automatic analysis isn't available right now. Choose the category and describe the issue.",
+    "notCivic": "This doesn't look like a civic issue photo. Please retake it at the location of the problem.",
+    "locationUnavailable": "Location not available yet",
+    "analyzing": "Analyzing your photo…",
+    "offlineQueued": "Offline: report saved locally and will auto-sync when online.",
+    "gettingLocation": "Getting your location…",
+    "duplicateTitle": "This looks already reported nearby",
+    "duplicateHint": "Upvote the existing report so it gets attention faster.",
+    "viewUpvote": "View and upvote",
+    "reportAnyway": "It's a different issue, report anyway",
+    "reopened": "Existing issue reopened",
+    "reopenedDesc": "A recently fixed issue here was reopened because of your report.",
+    "viewReport": "View your report",
+    "reportAnother": "Report another issue",
+    "backToMap": "Back to map"
   },
   "myReports": {
     "title": "My Reports",
@@ -93,7 +113,8 @@
     "or": "or",
     "emailPlaceholder": "Email address",
     "checkEmail": "Check your email for the magic link!",
-    "signOut": "Sign Out"
+    "signOut": "Sign Out",
+    "signIn": "Go to sign in"
   },
   "issues": {
     "upvote": "Upvote",
@@ -108,5 +129,86 @@
     "resolved": "Resolved",
     "reopened": "Reopened",
     "overdue": "Overdue"
+  },
+  "status": {
+    "reported": "Reported",
+    "assigned": "Assigned",
+    "in_progress": "In progress",
+    "pending_verification": "Pending verification",
+    "resolved": "Resolved",
+    "reopened": "Reopened"
+  },
+  "category": {
+    "pothole": "Pothole",
+    "road_damage": "Damaged road",
+    "footpath": "Broken footpath",
+    "speed_bump": "Speed bump",
+    "road_marking": "Road marking",
+    "water_leak": "Water leak",
+    "no_water": "No water supply",
+    "water_quality": "Water quality",
+    "drainage_overflow": "Drainage overflow",
+    "power_outage": "Power outage",
+    "exposed_wire": "Exposed wire",
+    "transformer": "Transformer issue",
+    "electric_pole": "Electric pole",
+    "garbage_dump": "Garbage dump",
+    "overflowing_bin": "Overflowing bin",
+    "open_defecation": "Open defecation",
+    "dead_animal": "Dead animal",
+    "broken_light": "Broken street light",
+    "no_light": "No street light",
+    "flickering_light": "Flickering light",
+    "fallen_pole": "Fallen pole",
+    "blocked_drain": "Blocked drain",
+    "manhole_open": "Open manhole",
+    "flooding": "Flooding",
+    "sewage_leak": "Sewage leak",
+    "other": "Other"
+  },
+  "severity": {
+    "low": "Low",
+    "minor": "Minor",
+    "moderate": "Moderate",
+    "high": "High",
+    "critical": "Critical"
+  },
+  "home": {
+    "title": "Civic issue map",
+    "subtitle": "Live reports from your city",
+    "live": "Live",
+    "reportIssue": "Report an issue",
+    "nearby": "Priority issues",
+    "nearbySub": "Ranked by severity, votes and age",
+    "viewAll": "View all",
+    "empty": "No issues reported yet.",
+    "first": "Be the first to report one",
+    "loadError": "Could not load issues"
+  },
+  "issue": {
+    "back": "Back to feed",
+    "description": "Description",
+    "location": "Location",
+    "timeline": "Timeline",
+    "priority": "Priority",
+    "severity": "Severity",
+    "overdue": "Overdue",
+    "reportedOn": "Reported",
+    "noUpdates": "No updates yet",
+    "afterPhoto": "Proof of resolution",
+    "details": "Details",
+    "votes": "Votes"
+  },
+  "voice": {
+    "start": "Speak",
+    "stop": "Stop",
+    "listening": "Listening… tap to stop",
+    "transcribing": "Transcribing…",
+    "error": "Couldn't transcribe. Try again or type instead.",
+    "denied": "Microphone access is blocked. Allow it in your browser settings."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "tryAgain": "Try again"
   }
 }

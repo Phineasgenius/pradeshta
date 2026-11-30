@@ -1,0 +1,2726 @@
+diff --git a/.env.example b/.env.example
+index 0a9277f..f6269c8 100644
+--- a/.env.example
++++ b/.env.example
+@@ -11,6 +11,8 @@ NEXT_PUBLIC_CARTO_API_KEY=
+ 
+ # AI / VLM
+ VLM_API_KEY=
++# Optional. Defaults to gemini-2.5-flash, then gemini-2.5-flash-lite. Leave empty unless you need a specific model.
++VLM_MODEL=
+ 
+ # Email (Resend)
+ RESEND_API_KEY=
+diff --git a/src/app/(citizen)/issues/[id]/page.tsx b/src/app/(citizen)/issues/[id]/page.tsx
+index 5f32a95..ede6b2d 100644
+--- a/src/app/(citizen)/issues/[id]/page.tsx
++++ b/src/app/(citizen)/issues/[id]/page.tsx
+@@ -1,10 +1,5 @@
+-import Link from 'next/link';
+ import { notFound } from 'next/navigation';
+-import { IssueMap } from '@/components/map/issue-map';
+-import { StatusTimeline } from '@/components/issues/status-timeline';
+-import { VoteButtons } from '@/components/issues/vote-buttons';
+-import { CitizenVerification } from '@/components/issues/citizen-verification';
+-import { Badge } from '@/components/ui/badge';
++import { IssueDetailView } from '@/components/issues/issue-detail-view';
+ import { parsePostGISPoint } from '@/lib/geo';
+ import { refreshIssue, triggerSweep } from '@/lib/lazy/sweep';
+ import { createClient } from '@/lib/supabase/server';
+@@ -14,15 +9,6 @@ interface Props {
+   params: Promise<{ id: string }>;
+ }
+ 
+-const statusVariant: Record<string, 'neutral' | 'info' | 'warning' | 'success' | 'danger'> = {
+-  reported: 'neutral',
+-  assigned: 'info',
+-  in_progress: 'warning',
+-  pending_verification: 'warning',
+-  resolved: 'success',
+-  reopened: 'danger',
+-};
+-
+ export default async function IssueDetailPage({ params }: Props) {
+   const { id } = await params;
+   const supabase = await createClient();
+@@ -72,112 +58,5 @@ export default async function IssueDetailPage({ params }: Props) {
+     }
+   }
+ 
+-  return (
+-    <div className="p-4 space-y-6 max-w-3xl mx-auto">
+-      {/* Top Navigation Back */}
+-      <div className="flex items-center justify-between">
+-        <Link
+-          href="/feed"
+-          className="text-xs text-zinc-500 hover:text-cyan-600 transition flex items-center gap-1"
+-        >
+-          ← Back to feed
+-        </Link>
+-        <span className="text-[11px] font-mono text-zinc-400">
+-          ID: {issue.id.slice(0, 8)}
+-        </span>
+-      </div>
+-
+-      {/* Main Issue Card */}
+-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-5 space-y-4 shadow-sm">
+-        {/* Badges & Meta */}
+-        <div className="flex flex-wrap items-center justify-between gap-2">
+-          <div className="flex flex-wrap items-center gap-2">
+-            <Badge variant={statusVariant[issue.status] || 'neutral'}>
+-              {issue.status.replace('_', ' ').toUpperCase()}
+-            </Badge>
+-            {issue.category && (
+-              <Badge variant="info">
+-                {issue.category.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+-              </Badge>
+-            )}
+-            <Badge variant="warning">Severity: {issue.severity}/5</Badge>
+-          </div>
+-
+-          <div className="flex items-center gap-2 text-xs text-zinc-500">
+-            <span>Priority: <strong>{issue.priority_score || 0}</strong></span>
+-            {issue.is_overdue && (
+-              <span className="text-red-500 font-bold animate-pulse">⚠️ OVERDUE</span>
+-            )}
+-          </div>
+-        </div>
+-
+-        {/* Issue Photo */}
+-        {issue.photo_url && (
+-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-black">
+-            <img
+-              src={issue.photo_url}
+-              alt={issue.category || 'Issue'}
+-              className="h-full w-full object-cover"
+-            />
+-          </div>
+-        )}
+-
+-        {/* Description & Address */}
+-        <div className="space-y-2">
+-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+-            Description
+-          </h2>
+-          <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap">
+-            {issue.description}
+-          </p>
+-          {issue.address && (
+-            <p className="text-xs text-zinc-500 flex items-center gap-1 pt-1">
+-              📍 <span>{issue.address}</span>
+-            </p>
+-          )}
+-        </div>
+-
+-        {/* Community Votes */}
+-        <div className="flex items-center justify-between pt-3 border-t border-zinc-100 dark:border-zinc-800">
+-          <VoteButtons
+-            issueId={issue.id}
+-            upvotes={issue.upvotes}
+-            downvotes={issue.downvotes}
+-            userVote={userVote}
+-          />
+-          <span className="text-xs text-zinc-400">
+-            Reported {new Date(issue.created_at).toLocaleDateString()}
+-          </span>
+-        </div>
+-      </div>
+-
+-      {/* Citizen Verification Card (when pending verification) */}
+-      {issue.status === 'pending_verification' && (
+-        <CitizenVerification
+-          issueId={issue.id}
+-          verifyDeadline={issue.verify_deadline}
+-        />
+-      )}
+-
+-      {/* Location Map */}
+-      {coords && (
+-        <div className="space-y-2">
+-          <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+-            Location Map
+-          </h3>
+-          <div className="h-56 rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-sm">
+-            <IssueMap center={coords} zoom={16} issues={[issue]} />
+-          </div>
+-        </div>
+-      )}
+-
+-      {/* Status History Timeline */}
+-      <div className="space-y-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-5 shadow-sm">
+-        <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+-          Resolution Timeline
+-        </h3>
+-        <StatusTimeline history={history} />
+-      </div>
+-    </div>
+-  );
++  return <IssueDetailView issue={issue} history={history} coords={coords} userVote={userVote} />;
+ }
+diff --git a/src/app/api/transcribe/route.ts b/src/app/api/transcribe/route.ts
+index 49a18e2..82c050d 100644
+--- a/src/app/api/transcribe/route.ts
++++ b/src/app/api/transcribe/route.ts
+@@ -1,68 +1,59 @@
+ import { NextResponse } from 'next/server';
++import { createClient } from '@/lib/supabase/server';
++import { callGemini, geminiKey } from '@/lib/ai/gemini';
+ 
+-export async function POST(request: Request) {
+-  try {
+-    const formData = await request.formData();
+-    const audio = formData.get('audio') as File | null;
+-    const languageHint = (formData.get('language') as string) || 'en';
+-
+-    if (!audio) {
+-      return NextResponse.json({ error: 'Audio file required' }, { status: 400 });
+-    }
+-
+-    const apiKey = process.env.SPEECH_API_KEY || process.env.GEMINI_API_KEY || process.env.VLM_API_KEY;
+-
+-    if (apiKey) {
+-      try {
+-        const arrayBuffer = await audio.arrayBuffer();
+-        const base64Audio = Buffer.from(arrayBuffer).toString('base64');
+-        const mimeType = audio.type || 'audio/webm';
+-
+-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
++export const maxDuration = 30;
+ 
+-        const promptText = `Transcribe the spoken speech in this audio clip. The audio may be in Kannada, Hindi, Bengali, Punjabi, or English (hint: preferred language is ${languageHint}). Return ONLY the exact transcribed text, nothing else.`;
++const MAX_BYTES = 3_500_000; // stays under Vercel's 4.5 MB request limit
++const LANGUAGE_NAMES: Record<string, string> = {
++  en: 'English',
++  kn: 'Kannada',
++  hi: 'Hindi',
++  bn: 'Bengali',
++  pa: 'Punjabi',
++};
+ 
+-        const requestBody = {
+-          contents: [
+-            {
+-              parts: [
+-                { text: promptText },
+-                {
+-                  inlineData: {
+-                    mimeType,
+-                    data: base64Audio,
+-                  },
+-                },
+-              ],
+-            },
+-          ],
+-        };
++export async function POST(request: Request) {
++  // Signed-in users only (guests count), so the AI quota can't be abused anonymously
++  const supabase = await createClient();
++  const {
++    data: { user },
++  } = await supabase.auth.getUser();
++  if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
++
++  if (!geminiKey()) {
++    return NextResponse.json({ error: 'Speech-to-text is not configured' }, { status: 503 });
++  }
+ 
+-        const apiRes = await fetch(endpoint, {
+-          method: 'POST',
+-          headers: { 'Content-Type': 'application/json' },
+-          body: JSON.stringify(requestBody),
+-        });
++  let audio: File | null = null;
++  let language = 'en';
++  try {
++    const form = await request.formData();
++    audio = form.get('audio') as File | null;
++    language = String(form.get('language') || 'en');
++  } catch {
++    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
++  }
++  if (!audio) return NextResponse.json({ error: 'Audio file required' }, { status: 400 });
++  if (audio.size > MAX_BYTES) return NextResponse.json({ error: 'Recording too long' }, { status: 413 });
+ 
+-        if (apiRes.ok) {
+-          const result = await apiRes.json();
+-          const text = result.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+-          if (text) {
+-            return NextResponse.json({ text, language: languageHint });
+-          }
+-        }
+-      } catch (err) {
+-        console.warn('Speech API error, falling back:', err);
+-      }
+-    }
++  const langName = LANGUAGE_NAMES[language] ?? 'English';
++  const data = Buffer.from(await audio.arrayBuffer()).toString('base64');
++  const mime = audio.type && audio.type.startsWith('audio/') ? audio.type.split(';')[0] : 'audio/wav';
+ 
+-    // Fallback transcript
+-    return NextResponse.json({
+-      text: 'Road pothole and water leakage needing urgent municipal attention.',
+-      language: languageHint,
+-    });
+-  } catch (error) {
+-    console.error('Transcribe error:', error);
+-    return NextResponse.json({ error: 'Transcription failed' }, { status: 500 });
++  try {
++    const text = await callGemini(
++      [
++        {
++          text: `Transcribe this short voice note, spoken by a citizen reporting a civic problem (road, water, power, garbage, street light, drainage). The speaker most likely uses ${langName}, but may mix in English words. Write the transcription in the script of the language actually spoken. Return ONLY the transcription text. If there is no intelligible speech, return an empty string.`,
++        },
++        { inline_data: { mime_type: mime, data } },
++      ],
++      { temperature: 0 }
++    );
++    return NextResponse.json({ text: text.trim() });
++  } catch (err) {
++    console.error('Transcribe failed:', err instanceof Error ? err.message : err);
++    return NextResponse.json({ error: 'Transcription failed' }, { status: 502 });
+   }
+ }
+diff --git a/src/app/globals.css b/src/app/globals.css
+index 66a9545..d82beca 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -1,77 +1,68 @@
+ @import "tailwindcss";
+ 
+-:root {
+-  --font-inter: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+-}
+-
+ /* Tailwind v4: make `dark:` follow the .dark class (theme toggle), not just the OS setting */
+ @custom-variant dark (&:where(.dark, .dark *));
+ 
++/* One calm accent (deep teal) replaces the default bright cyan everywhere it is used. */
++@theme {
++  --color-cyan-50: #f0fdfa;
++  --color-cyan-100: #ccfbf1;
++  --color-cyan-200: #99f6e4;
++  --color-cyan-300: #5eead4;
++  --color-cyan-400: #2dd4bf;
++  --color-cyan-500: #14b8a6;
++  --color-cyan-600: #0f766e;
++  --color-cyan-700: #115e59;
++  --color-cyan-800: #134e4a;
++  --color-cyan-900: #134e4a;
++  --color-cyan-950: #042f2e;
++}
++
++/* Latin: Manrope. Indic scripts: matching Noto Sans families (the browser picks per glyph). */
+ @theme inline {
+-  --color-cyan-accent: #06b6d4;
++  --font-sans: var(--font-latin), var(--font-kn), var(--font-hi), var(--font-bn), var(--font-pa),
++    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
++}
++
++html {
++  -webkit-text-size-adjust: 100%;
+ }
+ 
+-/* Leaflet container fix */
++body {
++  font-feature-settings: 'ss01', 'cv11';
++  text-rendering: optimizeLegibility;
++}
++
++/* Leaflet */
+ .leaflet-container {
+   height: 100%;
+   width: 100%;
+   font-family: inherit;
++  position: relative;
++  z-index: 0;
+ }
+ 
+ /* Dark mode for OpenStreetMap tiles (inverts only the tile layer, not markers) */
+-.dark .osm-dark-tiles .leaflet-tile-pane {
+-  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
++.osm-dark-tiles .leaflet-tile-pane {
++  filter: grayscale(25%) contrast(95%);
+ }
+-
+-/* Smooth transitions for light/dark mode */
+-body,
+-nav,
+-main,
+-section,
+-div,
+-button,
+-a,
+-input {
+-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
++.dark .osm-dark-tiles .leaflet-tile-pane {
++  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) grayscale(35%);
+ }
+ 
+ /* Minimal scrollbar */
+-::-webkit-scrollbar {
+-  width: 5px;
+-  height: 5px;
+-}
++::-webkit-scrollbar { width: 5px; height: 5px; }
++::-webkit-scrollbar-track { background: transparent; }
++::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 9999px; }
++.dark ::-webkit-scrollbar-thumb { background: #3f3f46; }
+ 
+-::-webkit-scrollbar-track {
+-  background: transparent;
+-}
+-
+-::-webkit-scrollbar-thumb {
+-  background: #cbd5e1;
+-  border-radius: 9999px;
+-}
+-
+-.dark ::-webkit-scrollbar-thumb {
+-  background: #3f3f46;
+-}
+-
+-/* Custom leaflet marker popup */
++/* Map popup */
+ .custom-issue-popup .leaflet-popup-content-wrapper {
+-  border-radius: 1rem;
+-  padding: 0.25rem;
+-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+-  border: 1px solid rgba(228, 228, 231, 0.8);
+-}
+-
+-.custom-issue-popup .leaflet-popup-content {
+-  margin: 0.5rem;
+-  line-height: 1.4;
+-}
+-
+-.custom-issue-popup .leaflet-popup-tip {
+-  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1);
+-}
+-
+-.custom-map-pin {
+-  background: transparent;
+-  border: none;
++  border-radius: 0.75rem;
++  padding: 0;
++  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.25);
++  border: 1px solid rgba(228, 228, 231, 0.9);
+ }
++.custom-issue-popup .leaflet-popup-content { margin: 0.5rem; line-height: 1.4; }
++.custom-issue-popup .leaflet-popup-tip { box-shadow: none; }
++.custom-map-pin { background: transparent; border: none; }
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index 2deed4e..a006b28 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -4,8 +4,21 @@ import { BottomNav } from '@/components/layout/bottom-nav';
+ import { ToastProvider } from '@/components/ui/toast';
+ import { I18nProvider } from '@/lib/i18n/context';
+ import { OnlineSyncListener } from '@/components/layout/online-sync-listener';
++import {
++  Manrope,
++  Noto_Sans_Kannada,
++  Noto_Sans_Devanagari,
++  Noto_Sans_Bengali,
++  Noto_Sans_Gurmukhi,
++} from 'next/font/google';
+ import './globals.css';
+ 
++const latin = Manrope({ subsets: ['latin'], variable: '--font-latin', display: 'swap' });
++const kn = Noto_Sans_Kannada({ subsets: ['kannada'], variable: '--font-kn', display: 'swap', preload: false });
++const hi = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-hi', display: 'swap', preload: false });
++const bn = Noto_Sans_Bengali({ subsets: ['bengali'], variable: '--font-bn', display: 'swap', preload: false });
++const pa = Noto_Sans_Gurmukhi({ subsets: ['gurmukhi'], variable: '--font-pa', display: 'swap', preload: false });
++
+ export const metadata: Metadata = {
+   title: 'Pradeshta',
+   description: 'Report · Track · Resolve civic issues in your community',
+@@ -16,12 +29,12 @@ export const viewport: Viewport = {
+   width: 'device-width',
+   initialScale: 1,
+   maximumScale: 1,
+-  themeColor: '#06b6d4',
++  themeColor: '#0f766e',
+ };
+ 
+ export default function RootLayout({ children }: { children: React.ReactNode }) {
+   return (
+-    <html lang="en" suppressHydrationWarning>
++    <html lang="en" suppressHydrationWarning className={`${latin.variable} ${kn.variable} ${hi.variable} ${bn.variable} ${pa.variable}`}>
+       <head>
+         <script
+           dangerouslySetInnerHTML={{
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+index 3d0bcd6..b137c55 100644
+--- a/src/app/page.tsx
++++ b/src/app/page.tsx
+@@ -1,6 +1,4 @@
+-import Link from 'next/link';
+-import { IssueMap } from '@/components/map/issue-map';
+-import { IssueCard } from '@/components/issues/issue-card';
++import { HomeView } from '@/components/home/home-view';
+ import { createClient } from '@/lib/supabase/server';
+ import { triggerSweep } from '@/lib/lazy/sweep';
+ import type { IssueRanked } from '@/types';
+@@ -32,87 +30,5 @@ export default async function HomePage() {
+     errorMsg = err?.message || 'Failed to fetch issues';
+   }
+ 
+-  const feed = issues.slice(0, 6);
+-
+-  return (
+-    <div className="px-4 pt-4 space-y-6">
+-      {/* Page Title & Status Header */}
+-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+-        <div>
+-          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+-            Civic Issue Map
+-          </h1>
+-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+-            Interactive map of citizen-reported civic infrastructure issues
+-          </p>
+-        </div>
+-        <div className="hidden sm:inline-flex items-center gap-1.5 self-start sm:self-auto rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+-          Live Bengaluru Map
+-        </div>
+-      </div>
+-
+-      {/* Map Hero */}
+-      <section className="relative isolate z-0 h-[46vh] min-h-[300px] md:h-[52vh] rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-sm">
+-        <IssueMap issues={issues} />
+-        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+-          <Link
+-            href="/report"
+-            className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-cyan-600 hover:bg-cyan-700 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-cyan-600/25 transition"
+-          >
+-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+-            </svg>
+-            Report an Issue
+-          </Link>
+-        </div>
+-      </section>
+-
+-      {/* Nearby Issues Feed */}
+-      <section className="space-y-3">
+-        <div className="flex items-center justify-between">
+-          <div>
+-            <h1 className="text-lg font-semibold tracking-tight">Nearby & Priority Issues</h1>
+-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+-              Live reports prioritized by severity, votes, and community urgency
+-            </p>
+-          </div>
+-          <Link
+-            href="/feed"
+-            className="text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
+-          >
+-            View all →
+-          </Link>
+-        </div>
+-
+-        {errorMsg && (
+-          <p className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-700 dark:text-red-300">
+-            Could not load issues: {errorMsg}
+-          </p>
+-        )}
+-
+-        {feed.length > 0 ? (
+-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+-            {feed.map((issue) => (
+-              <IssueCard key={issue.id} issue={issue} />
+-            ))}
+-          </div>
+-        ) : (
+-          !errorMsg && (
+-            <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-8 text-center space-y-3">
+-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+-                No issues reported nearby yet.
+-              </p>
+-              <Link
+-                href="/report"
+-                className="inline-flex items-center rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-cyan-500/50 transition"
+-              >
+-                Be the first to report one
+-              </Link>
+-            </div>
+-          )
+-        )}
+-      </section>
+-    </div>
+-  );
++  return <HomeView issues={issues} errorMsg={errorMsg} />;
+ }
+diff --git a/src/components/home/home-view.tsx b/src/components/home/home-view.tsx
+new file mode 100644
+index 0000000..68353fd
+--- /dev/null
++++ b/src/components/home/home-view.tsx
+@@ -0,0 +1,88 @@
++'use client';
++
++import Link from 'next/link';
++import { IssueMap } from '@/components/map/issue-map';
++import { IssueCard } from '@/components/issues/issue-card';
++import { useTranslation } from '@/lib/i18n/context';
++import type { IssueRanked } from '@/types';
++
++export function HomeView({ issues, errorMsg }: { issues: IssueRanked[]; errorMsg: string | null }) {
++  const { t } = useTranslation();
++  const feed = issues.slice(0, 6);
++
++  return (
++    <div className="space-y-8 px-4 pt-5">
++      <div className="flex items-end justify-between gap-3">
++        <div>
++          <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50 md:text-2xl">
++            {t('home.title', 'Civic issue map')}
++          </h1>
++          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
++            {t('home.subtitle', 'Live reports from your city')}
++          </p>
++        </div>
++        <span className="hidden items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:inline-flex">
++          <span className="h-1.5 w-1.5 rounded-full bg-green-600" />
++          {t('home.live', 'Live')}
++        </span>
++      </div>
++
++      <section className="relative isolate z-0 h-[46vh] min-h-[300px] overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 md:h-[52vh]">
++        <IssueMap issues={issues} />
++        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
++          <Link
++            href="/report"
++            className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white shadow-lg transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
++          >
++            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
++              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
++            </svg>
++            {t('home.reportIssue', 'Report an issue')}
++          </Link>
++        </div>
++      </section>
++
++      <section className="space-y-3">
++        <div className="flex items-end justify-between gap-3">
++          <div>
++            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
++              {t('home.nearby', 'Priority issues')}
++            </h2>
++            <p className="text-xs text-zinc-500 dark:text-zinc-400">
++              {t('home.nearbySub', 'Ranked by severity, votes and age')}
++            </p>
++          </div>
++          <Link href="/feed" className="text-sm font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-100">
++            {t('home.viewAll', 'View all')} →
++          </Link>
++        </div>
++
++        {errorMsg && (
++          <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
++            {t('home.loadError', 'Could not load issues')}: {errorMsg}
++          </p>
++        )}
++
++        {feed.length > 0 ? (
++          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
++            {feed.map((issue) => (
++              <IssueCard key={issue.id} issue={issue} />
++            ))}
++          </div>
++        ) : (
++          !errorMsg && (
++            <div className="space-y-3 rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
++              <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('home.empty', 'No issues reported yet.')}</p>
++              <Link
++                href="/report"
++                className="inline-flex items-center rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
++              >
++                {t('home.first', 'Be the first to report one')}
++              </Link>
++            </div>
++          )
++        )}
++      </section>
++    </div>
++  );
++}
+diff --git a/src/components/issues/issue-card.tsx b/src/components/issues/issue-card.tsx
+index bd3ddce..553c8e2 100644
+--- a/src/components/issues/issue-card.tsx
++++ b/src/components/issues/issue-card.tsx
+@@ -1,56 +1,61 @@
++'use client';
++
+ import Link from 'next/link';
+-import { Badge } from '@/components/ui/badge';
++import { useLabels } from '@/lib/i18n/labels';
++import { useTranslation } from '@/lib/i18n/context';
++import { STATUS_COLORS } from '@/lib/status';
+ import type { Issue } from '@/types';
+ 
+ interface IssueCardProps {
+   issue: Issue;
+ }
+ 
+-const statusVariant = {
+-  reported: 'neutral' as const,
+-  assigned: 'info' as const,
+-  in_progress: 'warning' as const,
+-  pending_verification: 'info' as const,
+-  resolved: 'success' as const,
+-  reopened: 'danger' as const,
+-};
+-
+ export function IssueCard({ issue }: IssueCardProps) {
+-  const timeAgo = getTimeAgo(issue.created_at);
++  const L = useLabels();
++  const { t } = useTranslation();
++  const overdue = Boolean((issue as { is_overdue?: boolean }).is_overdue);
++  const net = (issue.upvotes ?? 0) - (issue.downvotes ?? 0);
+ 
+   return (
+-    <Link href={`/issues/${issue.id}`}>
+-      <div className="flex gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 hover:shadow-md transition">
+-        {issue.photo_url && (
++    <Link href={`/issues/${issue.id}`} className="block">
++      <article className="flex gap-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 transition hover:border-zinc-400 dark:hover:border-zinc-600">
++        {issue.photo_url ? (
+           <img
+             src={issue.photo_url}
+-            alt={issue.category || 'Issue'}
+-            className="h-20 w-20 rounded-lg object-cover flex-shrink-0"
++            alt={L.category(issue.category)}
++            className="h-[84px] w-[84px] flex-shrink-0 rounded-lg object-cover bg-zinc-100 dark:bg-zinc-800"
+           />
++        ) : (
++          <div className="h-[84px] w-[84px] flex-shrink-0 rounded-lg bg-zinc-100 dark:bg-zinc-800" />
+         )}
+-        <div className="flex-1 min-w-0 space-y-1">
+-          <div className="flex items-center gap-2 flex-wrap">
+-            <Badge variant={statusVariant[issue.status]}>{issue.status.replace('_', ' ')}</Badge>
+-            {issue.category && <Badge variant="neutral">{issue.category.replace('_', ' ')}</Badge>}
++
++        <div className="flex min-w-0 flex-1 flex-col">
++          <div className="flex items-start justify-between gap-2">
++            <h3 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">
++              {L.category(issue.category)}
++            </h3>
++            <span className="flex flex-shrink-0 items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
++              <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_COLORS[issue.status] ?? '#a1a1aa' }} />
++              {L.status(issue.status)}
++            </span>
+           </div>
+-          <p className="text-sm line-clamp-2">{issue.description}</p>
+-          <div className="flex items-center gap-3 text-xs text-gray-500">
+-            <span>👍 {issue.upvotes}</span>
+-            <span>👎 {issue.downvotes}</span>
+-            <span>{timeAgo}</span>
++
++          <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-zinc-600 dark:text-zinc-400">
++            {issue.description}
++          </p>
++
++          <div className="mt-auto flex items-center gap-3 pt-2 text-[11px] text-zinc-400 dark:text-zinc-500">
++            <span className="inline-flex items-center gap-1">
++              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
++                <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
++              </svg>
++              {net}
++            </span>
++            <span>{L.timeAgo(issue.created_at)}</span>
++            {overdue && <span className="font-medium text-red-600 dark:text-red-400">{t('issues.overdue', 'Overdue')}</span>}
+           </div>
+         </div>
+-      </div>
++      </article>
+     </Link>
+   );
+ }
+-
+-function getTimeAgo(dateStr: string): string {
+-  const diff = Date.now() - new Date(dateStr).getTime();
+-  const mins = Math.floor(diff / 60000);
+-  if (mins < 60) return `${mins}m ago`;
+-  const hours = Math.floor(mins / 60);
+-  if (hours < 24) return `${hours}h ago`;
+-  const days = Math.floor(hours / 24);
+-  return `${days}d ago`;
+-}
+diff --git a/src/components/issues/issue-detail-view.tsx b/src/components/issues/issue-detail-view.tsx
+new file mode 100644
+index 0000000..e82af5c
+--- /dev/null
++++ b/src/components/issues/issue-detail-view.tsx
+@@ -0,0 +1,90 @@
++'use client';
++
++import Link from 'next/link';
++import { IssueMap } from '@/components/map/issue-map';
++import { StatusTimeline } from '@/components/issues/status-timeline';
++import { VoteButtons } from '@/components/issues/vote-buttons';
++import { CitizenVerification } from '@/components/issues/citizen-verification';
++import { useLabels } from '@/lib/i18n/labels';
++import { useTranslation } from '@/lib/i18n/context';
++import { STATUS_COLORS } from '@/lib/status';
++import type { IssueRanked, StatusHistoryEntry, LatLng } from '@/types';
++
++interface Props {
++  issue: IssueRanked;
++  history: StatusHistoryEntry[];
++  coords: LatLng | null;
++  userVote: 1 | -1 | null;
++}
++
++export function IssueDetailView({ issue, history, coords, userVote }: Props) {
++  const L = useLabels();
++  const { t } = useTranslation();
++
++  return (
++    <div className="mx-auto max-w-3xl space-y-6 p-4">
++      <Link href="/feed" className="inline-flex items-center gap-1 text-sm text-zinc-500 transition hover:text-zinc-900 dark:hover:text-zinc-100">
++        ← {t('issue.back', 'Back to feed')}
++      </Link>
++
++      <article className="space-y-5 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
++        <header className="space-y-2">
++          <div className="flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
++            <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_COLORS[issue.status] ?? '#a1a1aa' }} />
++            {L.status(issue.status)}
++            {issue.is_overdue && <span className="text-red-600 dark:text-red-400">· {t('issues.overdue', 'Overdue')}</span>}
++          </div>
++          <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">{L.category(issue.category)}</h1>
++          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
++            <div className="flex gap-1.5">
++              <dt>{t('issue.severity', 'Severity')}</dt>
++              <dd className="font-medium text-zinc-900 dark:text-zinc-100">{L.severity(issue.severity)}</dd>
++            </div>
++            <div className="flex gap-1.5">
++              <dt>{t('issue.priority', 'Priority')}</dt>
++              <dd className="font-medium text-zinc-900 dark:text-zinc-100">{issue.priority_score || 0}</dd>
++            </div>
++            <div className="flex gap-1.5">
++              <dt>{t('issue.reportedOn', 'Reported')}</dt>
++              <dd className="font-medium text-zinc-900 dark:text-zinc-100">{L.date(issue.created_at)}</dd>
++            </div>
++          </dl>
++        </header>
++
++        {issue.photo_url && (
++          <div className="aspect-[16/9] w-full overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
++            <img src={issue.photo_url} alt={L.category(issue.category)} className="h-full w-full object-cover" />
++          </div>
++        )}
++
++        <section className="space-y-1.5">
++          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('issue.description', 'Description')}</h2>
++          <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{issue.description}</p>
++          {issue.address && <p className="pt-1 text-xs text-zinc-500">{issue.address}</p>}
++        </section>
++
++        <footer className="border-t border-zinc-100 pt-4 dark:border-zinc-800">
++          <VoteButtons issueId={issue.id} upvotes={issue.upvotes} downvotes={issue.downvotes} userVote={userVote} />
++        </footer>
++      </article>
++
++      {issue.status === 'pending_verification' && (
++        <CitizenVerification issueId={issue.id} verifyDeadline={issue.verify_deadline} />
++      )}
++
++      {coords && (
++        <section className="space-y-2">
++          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('issue.location', 'Location')}</h2>
++          <div className="isolate z-0 h-56 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
++            <IssueMap center={coords} zoom={16} issues={[issue]} />
++          </div>
++        </section>
++      )}
++
++      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
++        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('issue.timeline', 'Timeline')}</h2>
++        <StatusTimeline history={history} />
++      </section>
++    </div>
++  );
++}
+diff --git a/src/components/issues/status-timeline.tsx b/src/components/issues/status-timeline.tsx
+index 9c68b51..aa638f6 100644
+--- a/src/components/issues/status-timeline.tsx
++++ b/src/components/issues/status-timeline.tsx
+@@ -1,3 +1,8 @@
++'use client';
++
++import { useLabels } from '@/lib/i18n/labels';
++import { useTranslation } from '@/lib/i18n/context';
++import { STATUS_COLORS } from '@/lib/status';
+ import type { StatusHistoryEntry } from '@/types';
+ 
+ interface StatusTimelineProps {
+@@ -5,37 +10,40 @@ interface StatusTimelineProps {
+ }
+ 
+ export function StatusTimeline({ history }: StatusTimelineProps) {
++  const L = useLabels();
++  const { t, locale } = useTranslation();
++
+   if (!history.length) {
+-    return <p className="text-sm text-gray-500">No status updates yet.</p>;
++    return <p className="text-sm text-zinc-500">{t('issue.noUpdates', 'No updates yet')}</p>;
+   }
+ 
+   return (
+-    <div className="space-y-0">
++    <ol>
+       {history.map((entry, i) => (
+-        <div key={entry.id} className="flex gap-3">
++        <li key={entry.id} className="flex gap-3">
+           <div className="flex flex-col items-center">
+-            <div className="h-3 w-3 rounded-full bg-cyan-600" />
+-            {i < history.length - 1 && <div className="w-0.5 flex-1 bg-gray-200 dark:bg-gray-700" />}
++            <span className="mt-1.5 h-2 w-2 rounded-full" style={{ background: STATUS_COLORS[entry.status] ?? '#a1a1aa' }} />
++            {i < history.length - 1 && <span className="w-px flex-1 bg-zinc-200 dark:bg-zinc-800" />}
+           </div>
+-          <div className="pb-4">
+-            <p className="text-sm font-medium capitalize">{entry.status.replace('_', ' ')}</p>
+-            {entry.note && <p className="text-xs text-gray-500 mt-0.5">{entry.note}</p>}
++          <div className="pb-5">
++            <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{L.status(entry.status)}</p>
++            {entry.note && <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{entry.note}</p>}
+             {entry.after_photo_url && (
+               <div className="mt-2">
+-                <span className="text-[10px] uppercase font-bold text-green-600 block mb-1">After-Photo (Resolution Evidence):</span>
++                <span className="mb-1 block text-[11px] font-medium text-zinc-500">{t('issue.afterPhoto', 'Proof of resolution')}</span>
+                 <img
+                   src={entry.after_photo_url}
+-                  alt="Resolution proof"
+-                  className="h-28 w-44 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700"
++                  alt={t('issue.afterPhoto', 'Proof of resolution')}
++                  className="h-28 w-44 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700"
+                 />
+               </div>
+             )}
+-            <p className="text-xs text-gray-400 mt-1">
+-              {new Date(entry.created_at).toLocaleString()}
++            <p className="mt-1 text-[11px] text-zinc-400">
++              {new Date(entry.created_at).toLocaleString(locale)}
+             </p>
+           </div>
+-        </div>
++        </li>
+       ))}
+-    </div>
++    </ol>
+   );
+ }
+diff --git a/src/components/issues/vote-buttons.tsx b/src/components/issues/vote-buttons.tsx
+index 353a5e2..98d795c 100644
+--- a/src/components/issues/vote-buttons.tsx
++++ b/src/components/issues/vote-buttons.tsx
+@@ -1,6 +1,7 @@
+ 'use client';
+ 
+ import { useState } from 'react';
++import { useTranslation } from '@/lib/i18n/context';
+ 
+ interface VoteButtonsProps {
+   issueId: string;
+@@ -10,6 +11,7 @@ interface VoteButtonsProps {
+ }
+ 
+ export function VoteButtons({ issueId, upvotes, downvotes, userVote: initialVote }: VoteButtonsProps) {
++  const { t } = useTranslation();
+   const [userVote, setUserVote] = useState(initialVote ?? null);
+   const [counts, setCounts] = useState({ up: upvotes, down: downvotes });
+ 
+@@ -48,27 +50,30 @@ export function VoteButtons({ issueId, upvotes, downvotes, userVote: initialVote
+     }
+   };
+ 
++  const base = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition';
++  const idle = 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800';
++
+   return (
+     <div className="flex items-center gap-2">
+       <button
+         onClick={() => vote(1)}
+-        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm transition ${
+-          userVote === 1
+-            ? 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400'
+-            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+-        }`}
++        aria-label={t('issues.upvote', 'Upvote')}
++        className={`${base} ${userVote === 1 ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900' : idle}`}
+       >
+-        👍 {counts.up}
++        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
++          <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
++        </svg>
++        {counts.up}
+       </button>
+       <button
+         onClick={() => vote(-1)}
+-        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm transition ${
+-          userVote === -1
+-            ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
+-            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+-        }`}
++        aria-label={t('issues.downvote', 'Downvote')}
++        className={`${base} ${userVote === -1 ? 'border-red-600 bg-red-600 text-white' : idle}`}
+       >
+-        👎 {counts.down}
++        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
++          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
++        </svg>
++        {counts.down}
+       </button>
+     </div>
+   );
+diff --git a/src/components/layout/bottom-nav.tsx b/src/components/layout/bottom-nav.tsx
+index 83cec24..b6934ef 100644
+--- a/src/components/layout/bottom-nav.tsx
++++ b/src/components/layout/bottom-nav.tsx
+@@ -9,12 +9,12 @@ export function BottomNav() {
+   const { t } = useTranslation();
+ 
+   return (
+-    <nav className="fixed bottom-0 left-0 right-0 z-[1050] md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
++    <nav className="fixed bottom-0 left-0 right-0 z-[1050] md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+       <div className="flex items-center justify-around h-16 px-2">
+         <Link
+           href="/"
+           className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+-            pathname === '/' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
++            pathname === '/' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
+           }`}
+         >
+           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+@@ -26,7 +26,7 @@ export function BottomNav() {
+         <Link
+           href="/feed"
+           className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+-            pathname === '/feed' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
++            pathname === '/feed' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
+           }`}
+         >
+           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+@@ -40,18 +40,18 @@ export function BottomNav() {
+           className="flex flex-col items-center -mt-5"
+           aria-label={t('report.title', 'Report an Issue')}
+         >
+-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cyan-600 hover:bg-cyan-700 text-white shadow-lg shadow-cyan-600/25 transition">
++          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-md ring-4 ring-white dark:ring-zinc-950 transition">
+             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+             </svg>
+           </span>
+-          <span className="mt-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">{t('nav.report', 'Report')}</span>
++          <span className="mt-1 text-[11px] font-medium text-zinc-900 dark:text-zinc-50">{t('nav.report', 'Report')}</span>
+         </Link>
+ 
+         <Link
+           href="/my-reports"
+           className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+-            pathname === '/my-reports' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
++            pathname === '/my-reports' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
+           }`}
+         >
+           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+@@ -63,7 +63,7 @@ export function BottomNav() {
+         <Link
+           href="/profile"
+           className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+-            pathname === '/profile' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
++            pathname === '/profile' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
+           }`}
+         >
+           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+diff --git a/src/components/layout/language-switcher.tsx b/src/components/layout/language-switcher.tsx
+index 00bd7c6..69de9da 100644
+--- a/src/components/layout/language-switcher.tsx
++++ b/src/components/layout/language-switcher.tsx
+@@ -35,11 +35,13 @@ export function LanguageSwitcher() {
+     <div className="relative" ref={containerRef}>
+       <button
+         onClick={() => setOpen(!open)}
+-        className="flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:border-cyan-500/50 transition"
++        className="flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+         aria-label="Change language"
+         aria-expanded={open}
+       >
+-        <span>🌐</span>
++        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
++          <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0c2.5-2.5 3.5-5.5 3.5-9S14.5 5.5 12 3m0 18c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3M3.5 9h17M3.5 15h17" />
++        </svg>
+         <span>{languages.find((l) => l.code === locale)?.label || 'English'}</span>
+       </button>
+ 
+@@ -52,7 +54,7 @@ export function LanguageSwitcher() {
+             aria-hidden="true"
+           />
+ 
+-          <div className="absolute right-0 top-full mt-1.5 w-36 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl py-1 z-50 animate-in fade-in zoom-in-95">
++          <div className="absolute right-0 top-full mt-1.5 w-40 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg py-1 z-50 animate-in fade-in zoom-in-95">
+             {languages.map((lang) => (
+               <button
+                 key={lang.code}
+@@ -62,7 +64,7 @@ export function LanguageSwitcher() {
+                 }}
+                 className={`flex items-center justify-between w-full px-3 py-2 text-left text-xs transition hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                   locale === lang.code
+-                    ? 'text-cyan-600 dark:text-cyan-400 font-bold bg-cyan-50/50 dark:bg-cyan-950/30'
++                    ? 'text-zinc-900 dark:text-zinc-50 font-semibold bg-zinc-100 dark:bg-zinc-800'
+                     : 'text-zinc-700 dark:text-zinc-300'
+                 }`}
+               >
+diff --git a/src/components/layout/navbar.tsx b/src/components/layout/navbar.tsx
+index 0fdbf48..5b65636 100644
+--- a/src/components/layout/navbar.tsx
++++ b/src/components/layout/navbar.tsx
+@@ -11,8 +11,8 @@ import { LanguageSwitcher } from './language-switcher';
+ 
+ export function Navbar() {
+   const pathname = usePathname();
+-  const { t } = useTranslation();
+   const router = useRouter();
++  const { t } = useTranslation();
+   const [supabase] = useState(() => createClient());
+   const [user, setUser] = useState<User | null>(null);
+ 
+@@ -25,7 +25,7 @@ export function Navbar() {
+     return () => sub.subscription.unsubscribe();
+   }, [supabase, router]);
+ 
+-  const signedIn = !!user && !user.is_anonymous;
++  const signedIn = !!user && !user.is_anonymous; // guests still see "Sign in"
+ 
+   const navLinks = [
+     { href: '/', label: t('nav.map', 'Map') },
+@@ -35,28 +35,18 @@ export function Navbar() {
+   ];
+ 
+   return (
+-    <header className="sticky top-0 z-[1050] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
+-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+-        {/* Brand Logo */}
+-        <Link
+-          href="/"
+-          className="flex items-center gap-2 group py-1"
+-          aria-label={t('app.name', 'Pradeshta')}
+-        >
+-          <img
+-            src="/logo.png"
+-            alt="Pradeshta"
+-            className="h-10 md:h-12 w-auto object-contain dark:hidden transition group-hover:opacity-90"
+-          />
+-          <img
+-            src="/logo-dark.png"
+-            alt="Pradeshta"
+-            className="h-10 md:h-12 w-auto object-contain hidden dark:block transition group-hover:opacity-90"
+-          />
+-          <span className="sr-only">{t('app.name', 'Pradeshta')}</span>
++    <header className="sticky top-0 z-[1050] border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
++      {/* Phone: language | centred logo | theme. Desktop: logo | links | controls. */}
++      <div className="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 md:flex md:h-16 md:justify-between">
++        <div className="flex items-center justify-start md:hidden">
++          <LanguageSwitcher />
++        </div>
++
++        <Link href="/" className="flex items-center justify-self-center py-1" aria-label={t('app.name', 'Pradeshta')}>
++          <img src="/logo.png" alt="Pradeshta" className="h-8 w-auto object-contain md:h-10 dark:hidden" />
++          <img src="/logo-dark.png" alt="Pradeshta" className="hidden h-8 w-auto object-contain md:h-10 dark:block" />
+         </Link>
+ 
+-        {/* Desktop links */}
+         <nav className="hidden md:flex items-center gap-1">
+           {navLinks.map((link) => {
+             const active = pathname === link.href;
+@@ -64,10 +54,10 @@ export function Navbar() {
+               <Link
+                 key={link.href}
+                 href={link.href}
+-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
++                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                   active
+-                    ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400'
+-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900'
++                    ? 'text-zinc-900 dark:text-zinc-50 bg-zinc-100 dark:bg-zinc-800'
++                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                 }`}
+               >
+                 {link.label}
+@@ -76,20 +66,22 @@ export function Navbar() {
+           })}
+         </nav>
+ 
+-        <div className="flex items-center gap-2">
+-          <LanguageSwitcher />
++        <div className="flex items-center justify-end gap-2">
++          <div className="hidden md:block">
++            <LanguageSwitcher />
++          </div>
+           <ThemeToggle />
+           {signedIn ? (
+             <Link
+               href="/profile"
+-              className="hidden sm:inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700 px-3.5 py-1.5 text-sm font-medium hover:border-cyan-500/50 transition"
++              className="hidden md:inline-flex items-center rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+             >
+               {t('nav.profile', 'Profile')}
+             </Link>
+           ) : (
+             <Link
+               href="/login"
+-              className="hidden sm:inline-flex items-center rounded-lg bg-cyan-600 hover:bg-cyan-700 px-3.5 py-1.5 text-sm font-medium text-white transition"
++              className="hidden md:inline-flex items-center rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3.5 py-1.5 text-sm font-medium text-white dark:text-zinc-900 hover:opacity-90 transition"
+             >
+               {t('nav.signIn', 'Sign in')}
+             </Link>
+diff --git a/src/components/layout/theme-toggle.tsx b/src/components/layout/theme-toggle.tsx
+index 8fdefce..6df33a8 100644
+--- a/src/components/layout/theme-toggle.tsx
++++ b/src/components/layout/theme-toggle.tsx
+@@ -9,7 +9,7 @@ export function ThemeToggle() {
+     <button
+       onClick={toggleTheme}
+       type="button"
+-      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-cyan-500/50 hover:text-cyan-600 dark:hover:text-cyan-400 transition"
++      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+       aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+       title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+     >
+diff --git a/src/components/map/map-marker.tsx b/src/components/map/map-marker.tsx
+index b94bb40..0009bee 100644
+--- a/src/components/map/map-marker.tsx
++++ b/src/components/map/map-marker.tsx
+@@ -5,55 +5,29 @@ import { Marker, Popup } from 'react-leaflet';
+ import L from 'leaflet';
+ import Link from 'next/link';
+ import { parsePostGISPoint } from '@/lib/geo';
++import { useLabels } from '@/lib/i18n/labels';
++import { useTranslation } from '@/lib/i18n/context';
++import { STATUS_COLORS } from '@/lib/status';
+ import type { Issue, IssueRanked, IssueStatus } from '@/types';
+ 
+ interface MapMarkerProps {
+   issue: Issue | IssueRanked;
+ }
+ 
+-const STATUS_COLORS: Record<string, string> = {
+-  reported: '#71717a',
+-  assigned: '#3b82f6',
+-  in_progress: '#eab308',
+-  pending_verification: '#f97316',
+-  resolved: '#22c55e',
+-  reopened: '#ef4444',
+-};
+-
+ export function MapMarker({ issue }: MapMarkerProps) {
++  const lab = useLabels();
++  const { t } = useTranslation();
+   const isOverdue = Boolean((issue as any).is_overdue);
+   const color = STATUS_COLORS[issue.status] || '#06b6d4';
+ 
+   const icon = useMemo(() => {
+-    const ring = isOverdue ? 'outline: 2.5px solid #ef4444; outline-offset: 2px;' : '';
++    const ring = isOverdue ? 'box-shadow: 0 0 0 3px rgba(220,38,38,0.35), 0 1px 4px rgba(0,0,0,0.4);' : 'box-shadow: 0 1px 4px rgba(0,0,0,0.4);';
+     return L.divIcon({
+       className: 'custom-map-pin',
+-      html: `
+-        <div style="
+-          width: 28px;
+-          height: 28px;
+-          background: ${color};
+-          border: 2.5px solid white;
+-          border-radius: 50% 50% 50% 0;
+-          transform: rotate(-45deg);
+-          box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+-          display: flex;
+-          align-items: center;
+-          justify-content: center;
+-          ${ring}
+-        ">
+-          <div style="
+-            width: 8px;
+-            height: 8px;
+-            background: white;
+-            border-radius: 50%;
+-            transform: rotate(45deg);
+-          "></div>
+-        </div>
+-      `,
+-      iconSize: [28, 28],
+-      iconAnchor: [14, 28],
+-      popupAnchor: [0, -28],
++      html: `<div style="width:18px;height:18px;border-radius:9999px;background:${color};border:3px solid #fff;${ring}"></div>`,
++      iconSize: [18, 18],
++      iconAnchor: [9, 9],
++      popupAnchor: [0, -10],
+     });
+   }, [issue.status, color, isOverdue]);
+ 
+@@ -74,36 +48,29 @@ export function MapMarker({ issue }: MapMarkerProps) {
+   return (
+     <Marker position={[coords.lat, coords.lng]} icon={icon}>
+       <Popup className="custom-issue-popup">
+-        <div className="w-52 p-1 space-y-2 text-zinc-900">
++        <div className="w-52 space-y-2 p-1 text-zinc-900">
+           {photo && (
+             <img
+               src={photo}
+-              alt={issue.category || 'Issue'}
+-              className="h-24 w-full rounded-lg object-cover"
++              alt={lab.category(issue.category)}
++              className="h-24 w-full rounded-md object-cover"
+             />
+           )}
+           <div>
+-            <div className="flex items-center justify-between text-xs font-semibold capitalize text-zinc-700">
+-              <span>{issue.category?.replace(/_/g, ' ') || 'Civic Issue'}</span>
+-              <span
+-                style={{ color }}
+-                className="text-[10px] uppercase font-bold"
+-              >
+-                {issue.status.replace(/_/g, ' ')}
+-                {isOverdue && ' · OVERDUE'}
+-              </span>
+-            </div>
+-            <p className="text-xs text-zinc-600 line-clamp-2 mt-1">
+-              {issue.description}
++            <p className="text-[13px] font-semibold text-zinc-900">{lab.category(issue.category)}</p>
++            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
++              <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
++              {lab.status(issue.status)}
++              {isOverdue && <span className="text-red-600"> · {t('issues.overdue', 'Overdue')}</span>}
+             </p>
++            <p className="mt-1.5 line-clamp-2 text-xs leading-snug text-zinc-600">{issue.description}</p>
+           </div>
+-          <div className="flex items-center justify-between pt-1 border-t border-zinc-100 text-xs">
+-            <span className="text-zinc-500">👍 {issue.upvotes ?? 0}</span>
+-            <Link
+-              href={`/issues/${issue.id}`}
+-              className="text-cyan-600 font-medium hover:underline text-xs"
+-            >
+-              Details →
++          <div className="flex items-center justify-between border-t border-zinc-100 pt-2 text-xs">
++            <span className="text-zinc-500">
++              {(issue.upvotes ?? 0) - (issue.downvotes ?? 0)} {t('issue.votes', 'Votes').toLowerCase()}
++            </span>
++            <Link href={`/issues/${issue.id}`} className="font-medium text-zinc-900 hover:underline">
++              {t('issue.details', 'Details')} →
+             </Link>
+           </div>
+         </div>
+diff --git a/src/components/report/report-preview.tsx b/src/components/report/report-preview.tsx
+index b76c688..ac2c5aa 100644
+--- a/src/components/report/report-preview.tsx
++++ b/src/components/report/report-preview.tsx
+@@ -3,6 +3,8 @@
+ import { CATEGORIES } from '@/lib/categories';
+ import type { LatLng } from '@/types';
+ import { useTranslation } from '@/lib/i18n/context';
++import { useLabels } from '@/lib/i18n/labels';
++import { VoiceInput } from '@/components/report/voice-input';
+ 
+ export interface ReportDraft {
+   category: string;
+@@ -23,8 +25,6 @@ interface ReportPreviewProps {
+   onRetake: () => void;
+ }
+ 
+-const SEVERITY_LABELS = ['Low', 'Minor', 'Moderate', 'High', 'Critical'];
+-
+ export function ReportPreview({
+   photoUrl,
+   position,
+@@ -38,26 +38,27 @@ export function ReportPreview({
+   onRetake,
+ }: ReportPreviewProps) {
+   const { t } = useTranslation();
++  const L = useLabels();
+   const canSubmit = !blocked && !submitting && draft.description.trim().length > 0;
+ 
+   return (
+     <div className="space-y-4">
+-      <img src={photoUrl} alt="Issue" className="w-full rounded-xl object-cover aspect-[4/3]" />
++      <img src={photoUrl} alt="Issue" className="w-full rounded-lg object-cover aspect-[4/3]" />
+ 
+       {blocked && (
+-        <p className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-800 dark:text-amber-200">
++        <p className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-800 dark:text-amber-200">
+           {t('report.notCivic', "This doesn't look like a real civic issue photo. Please retake it at the location of the problem.")}
+         </p>
+       )}
+ 
+       {fallback && !blocked && (
+-        <p className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-3 text-xs text-zinc-600 dark:text-zinc-400">
++        <p className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-3 text-xs text-zinc-600 dark:text-zinc-400">
+           {t('report.fallbackNotice', "Automatic analysis isn't available right now. Please choose the category and describe the issue.")}
+         </p>
+       )}
+ 
+       {notice && (
+-        <p className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-700 dark:text-red-300">
++        <p className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-700 dark:text-red-300">
+           {notice}
+         </p>
+       )}
+@@ -67,11 +68,11 @@ export function ReportPreview({
+         <select
+           value={draft.category}
+           onChange={(e) => onChange({ category: e.target.value })}
+-          className="w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
++          className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+         >
+           {CATEGORIES.map((c) => (
+             <option key={c.value} value={c.value}>
+-              {c.label}
++              {L.category(c.value)}
+             </option>
+           ))}
+         </select>
+@@ -80,18 +81,18 @@ export function ReportPreview({
+       <div className="space-y-1.5">
+         <label className="text-xs font-medium text-zinc-500">{t('report.severity', 'Severity')}</label>
+         <div className="grid grid-cols-5 gap-1.5">
+-          {SEVERITY_LABELS.map((label, i) => {
+-            const value = i + 1;
++          {[1, 2, 3, 4, 5].map((value) => {
++            const label = L.severity(value);
+             const active = draft.severity === value;
+             return (
+               <button
+-                key={label}
++                key={value}
+                 type="button"
+                 onClick={() => onChange({ severity: value })}
+                 className={`rounded-lg border px-1 py-2 text-xs font-medium transition ${
+                   active
+-                    ? 'border-cyan-600 bg-cyan-600 text-white'
+-                    : 'border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:border-cyan-500'
++                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
++                    : 'border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:border-zinc-500'
+                 }`}
+               >
+                 {label}
+@@ -102,35 +103,42 @@ export function ReportPreview({
+       </div>
+ 
+       <div className="space-y-1.5">
+-        <label className="text-xs font-medium text-zinc-500">{t('report.description', 'Description')}</label>
++        <div className="flex items-center justify-between gap-2">
++          <label className="text-xs font-medium text-zinc-500">{t('report.description', 'Description')}</label>
++          <VoiceInput
++            onTranscript={(text) =>
++              onChange({ description: (draft.description ? draft.description.trim() + ' ' : '') + text })
++            }
++          />
++        </div>
+         <textarea
+           value={draft.description}
+           onChange={(e) => onChange({ description: e.target.value })}
+           rows={4}
+           maxLength={1000}
+           placeholder={t('report.describeIssue', 'Describe the issue')}
+-          className="w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
++          className="w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
+         />
+       </div>
+ 
+       <p className="text-xs text-zinc-500">
+         {position
+-          ? `📍 ${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`
+-          : `⚠️ ${t('report.locationUnavailable', 'Location not available yet')}`}
++          ? `${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`
++          : t('report.locationUnavailable', 'Location not available yet')}
+       </p>
+ 
+       <div className="flex gap-3">
+         <button
+           onClick={onRetake}
+           disabled={submitting}
+-          className="flex-1 rounded-xl border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 transition"
++          className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 transition"
+         >
+           {t('report.retake', 'Retake')}
+         </button>
+         <button
+           onClick={onSubmit}
+           disabled={!canSubmit}
+-          className="flex-1 rounded-xl bg-cyan-600 hover:bg-cyan-700 disabled:opacity-40 text-white px-4 py-2.5 text-sm font-medium transition"
++          className="flex-1 rounded-lg bg-zinc-900 hover:bg-zinc-700 dark:bg-zinc-100 dark:hover:bg-zinc-300 disabled:opacity-40 text-white dark:text-zinc-900 px-4 py-2.5 text-sm font-medium transition"
+         >
+           {submitting ? t('report.submitting', 'Submitting…') : t('report.submit', 'Submit Report')}
+         </button>
+diff --git a/src/components/report/voice-input.tsx b/src/components/report/voice-input.tsx
+index bd85b58..9e22665 100644
+--- a/src/components/report/voice-input.tsx
++++ b/src/components/report/voice-input.tsx
+@@ -1,131 +1,131 @@
+ 'use client';
+ 
+-import { useState, useRef } from 'react';
++import { useEffect, useRef, useState } from 'react';
+ import { useTranslation } from '@/lib/i18n/context';
++import { blobToWav16k } from '@/lib/audio/wav';
+ 
+ interface VoiceInputProps {
+   onTranscript: (text: string) => void;
+ }
+ 
+-const LANG_MAP: Record<string, string> = {
+-  kn: 'kn-IN',
+-  hi: 'hi-IN',
+-  bn: 'bn-IN',
+-  pa: 'pa-IN',
+-  en: 'en-IN',
+-};
++const MAX_SECONDS = 60;
++type State = 'idle' | 'recording' | 'transcribing';
+ 
+ export function VoiceInput({ onTranscript }: VoiceInputProps) {
+-  const { locale } = useTranslation();
+-  const [recording, setRecording] = useState(false);
+-  const recognitionRef = useRef<any>(null);
+-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+-  const audioChunksRef = useRef<Blob[]>([]);
+-
+-  const toggleRecording = async () => {
+-    if (recording) {
+-      // Stop recording
+-      if (recognitionRef.current) {
+-        recognitionRef.current.stop();
+-      }
+-      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+-        mediaRecorderRef.current.stop();
+-      }
+-      setRecording(false);
+-      return;
+-    }
+-
+-    // Start speech recognition
+-    const SpeechRecognition =
+-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+-
+-    if (SpeechRecognition) {
+-      try {
+-        const recognition = new SpeechRecognition();
+-        recognition.lang = LANG_MAP[locale] || 'en-IN';
+-        recognition.interimResults = false;
+-        recognition.maxAlternatives = 1;
+-
+-        recognition.onresult = (event: any) => {
+-          const transcript = event.results[0][0].transcript;
+-          if (transcript) {
+-            onTranscript(transcript);
+-          }
+-        };
++  const { locale, t } = useTranslation();
++  const [state, setState] = useState<State>('idle');
++  const [seconds, setSeconds] = useState(0);
++  const [error, setError] = useState('');
++  const recorderRef = useRef<MediaRecorder | null>(null);
++  const streamRef = useRef<MediaStream | null>(null);
++  const chunksRef = useRef<Blob[]>([]);
++  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
++
++  const cleanup = () => {
++    if (timerRef.current) clearInterval(timerRef.current);
++    timerRef.current = null;
++    streamRef.current?.getTracks().forEach((tr) => tr.stop());
++    streamRef.current = null;
++  };
+ 
+-        recognition.onerror = (event: any) => {
+-          console.warn('Speech recognition error:', event.error);
+-        };
++  useEffect(() => cleanup, []);
+ 
+-        recognition.onend = () => {
+-          setRecording(false);
+-        };
++  const stop = () => {
++    if (recorderRef.current && recorderRef.current.state === 'recording') recorderRef.current.stop();
++  };
+ 
+-        recognition.start();
+-        recognitionRef.current = recognition;
+-        setRecording(true);
+-        return;
+-      } catch (err) {
+-        console.warn('Native speech recognition failed to start, falling back to MediaRecorder:', err);
+-      }
++  const start = async () => {
++    setError('');
++    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
++      setError(t('voice.error', "Couldn't transcribe. Try again or type instead."));
++      return;
+     }
+-
+-    // MediaRecorder fallback to /api/transcribe
+     try {
+       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+-      const mediaRecorder = new MediaRecorder(stream);
+-      audioChunksRef.current = [];
++      streamRef.current = stream;
++      const recorder = new MediaRecorder(stream);
++      recorderRef.current = recorder;
++      chunksRef.current = [];
+ 
+-      mediaRecorder.ondataavailable = (event) => {
+-        if (event.data.size > 0) {
+-          audioChunksRef.current.push(event.data);
+-        }
++      recorder.ondataavailable = (e) => {
++        if (e.data.size > 0) chunksRef.current.push(e.data);
+       };
+-
+-      mediaRecorder.onstop = async () => {
+-        stream.getTracks().forEach((track) => track.stop());
+-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+-        const formData = new FormData();
+-        formData.append('audio', audioBlob, 'recording.webm');
+-        formData.append('language', locale);
+-
++      recorder.onstop = async () => {
++        cleanup();
++        setState('transcribing');
+         try {
+-          const res = await fetch('/api/transcribe', {
+-            method: 'POST',
+-            body: formData,
+-          });
+-          if (res.ok) {
+-            const data = await res.json();
+-            if (data.text) {
+-              onTranscript(data.text);
+-            }
+-          }
++          const raw = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
++          const wav = await blobToWav16k(raw);
++          const form = new FormData();
++          form.append('audio', wav, 'voice.wav');
++          form.append('language', locale);
++          const res = await fetch('/api/transcribe', { method: 'POST', body: form });
++          if (!res.ok) throw new Error(`HTTP ${res.status}`);
++          const data = await res.json();
++          if (data.text) onTranscript(String(data.text));
++          else setError(t('voice.error', "Couldn't transcribe. Try again or type instead."));
+         } catch (err) {
+-          console.error('Transcription API error:', err);
++          console.error('Voice transcription failed:', err);
++          setError(t('voice.error', "Couldn't transcribe. Try again or type instead."));
++        } finally {
++          setState('idle');
++          setSeconds(0);
+         }
+       };
+ 
+-      mediaRecorder.start();
+-      mediaRecorderRef.current = mediaRecorder;
+-      setRecording(true);
++      recorder.start();
++      setState('recording');
++      setSeconds(0);
++      timerRef.current = setInterval(() => {
++        setSeconds((s) => {
++          if (s + 1 >= MAX_SECONDS) stop();
++          return s + 1;
++        });
++      }, 1000);
+     } catch (err) {
+-      console.error('Microphone access denied:', err);
++      console.error('Microphone error:', err);
++      cleanup();
++      setError(t('voice.denied', 'Microphone access is blocked. Allow it in your browser settings.'));
+     }
+   };
+ 
++  const recording = state === 'recording';
++  const busy = state === 'transcribing';
++
+   return (
+-    <button
+-      type="button"
+-      onClick={toggleRecording}
+-      className={`rounded-full p-2.5 transition flex items-center justify-center ${
+-        recording
+-          ? 'bg-red-500 text-white animate-pulse ring-4 ring-red-500/30'
+-          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+-      }`}
+-      aria-label={recording ? 'Stop voice recording' : 'Speak to report in regional language'}
+-      title={recording ? 'Stop recording' : `Voice input (${LANG_MAP[locale] || 'en-IN'})`}
+-    >
+-      <span className="text-base">{recording ? '⏹️' : '🎤'}</span>
+-    </button>
++    <div className="flex flex-col items-end gap-1">
++      <button
++        type="button"
++        onClick={recording ? stop : start}
++        disabled={busy}
++        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${
++          recording
++            ? 'border-red-500 bg-red-500 text-white'
++            : 'border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
++        }`}
++        aria-label={recording ? t('voice.stop', 'Stop') : t('voice.start', 'Speak')}
++      >
++        {recording ? (
++          <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
++        ) : busy ? (
++          <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
++        ) : (
++          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
++            <path strokeLinecap="round" strokeLinejoin="round" d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm0 0v4m-4 0h8M5 11a7 7 0 0014 0" />
++          </svg>
++        )}
++        <span>
++          {recording
++            ? `${t('voice.stop', 'Stop')} · ${seconds}s`
++            : busy
++              ? t('voice.transcribing', 'Transcribing…')
++              : t('voice.start', 'Speak')}
++        </span>
++      </button>
++      {recording && (
++        <span className="text-[11px] text-zinc-500">{t('voice.listening', 'Listening… tap to stop')}</span>
++      )}
++      {error && <span className="max-w-[16rem] text-right text-[11px] text-red-600 dark:text-red-400">{error}</span>}
++    </div>
+   );
+ }
+diff --git a/src/components/ui/badge.tsx b/src/components/ui/badge.tsx
+index 70743fc..062d776 100644
+--- a/src/components/ui/badge.tsx
++++ b/src/components/ui/badge.tsx
+@@ -3,19 +3,19 @@ interface BadgeProps {
+   children: React.ReactNode;
+ }
+ 
+-const variants = {
+-  success: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
+-  warning: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400',
+-  danger: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400',
+-  info: 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400',
+-  neutral: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400',
++// Quiet, outlined labels. Colour carries meaning only through a small dot.
++const dots = {
++  success: 'bg-green-600',
++  warning: 'bg-amber-600',
++  danger: 'bg-red-600',
++  info: 'bg-blue-500',
++  neutral: 'bg-zinc-400',
+ };
+ 
+ export function Badge({ variant = 'neutral', children }: BadgeProps) {
+   return (
+-    <span
+-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variants[variant]}`}
+-    >
++    <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
++      <span className={`h-1.5 w-1.5 rounded-full ${dots[variant]}`} />
+       {children}
+     </span>
+   );
+diff --git a/src/components/ui/button.tsx b/src/components/ui/button.tsx
+index 9096903..1ff9cea 100644
+--- a/src/components/ui/button.tsx
++++ b/src/components/ui/button.tsx
+@@ -7,10 +7,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+ }
+ 
+ const variants = {
+-  primary: 'bg-cyan-600 hover:bg-cyan-700 text-white',
+-  secondary: 'bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100',
+-  ghost: 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300',
+-  danger: 'bg-red-600 hover:bg-red-700 text-white',
++  primary: 'bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300',
++  secondary: 'border border-zinc-300 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800',
++  ghost: 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800',
++  danger: 'bg-red-600 text-white hover:bg-red-700',
+ };
+ 
+ const sizes = {
+@@ -30,7 +30,7 @@ export function Button({
+ }: ButtonProps) {
+   return (
+     <button
+-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
++      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
+       disabled={disabled || loading}
+       {...props}
+     >
+diff --git a/src/components/ui/card.tsx b/src/components/ui/card.tsx
+index f309702..32f9079 100644
+--- a/src/components/ui/card.tsx
++++ b/src/components/ui/card.tsx
+@@ -6,7 +6,7 @@ interface CardProps {
+ export function Card({ className = '', children }: CardProps) {
+   return (
+     <div
+-      className={`rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm ${className}`}
++      className={`rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 ${className}`}
+     >
+       {children}
+     </div>
+diff --git a/src/lib/ai/gemini.ts b/src/lib/ai/gemini.ts
+new file mode 100644
+index 0000000..726becf
+--- /dev/null
++++ b/src/lib/ai/gemini.ts
+@@ -0,0 +1,64 @@
++// Shared Gemini REST helper used by photo analysis and speech-to-text.
++// Tries the VLM_MODEL env var first, then known-good stable models, so a retired
++// or mistyped model id doesn't silently disable the AI.
++
++const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
++
++export function geminiKey(): string | null {
++  for (const k of [process.env.VLM_API_KEY, process.env.GEMINI_API_KEY, process.env.SPEECH_API_KEY]) {
++    const v = k?.trim();
++    if (v && v.toLowerCase() !== 'placeholder') return v;
++  }
++  return null;
++}
++
++function modelList(): string[] {
++  const configured = process.env.VLM_MODEL?.trim();
++  return Array.from(new Set([...(configured ? [configured] : []), ...FALLBACK_MODELS]));
++}
++
++export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
++
++/** Returns the model's text output. Throws with a readable message on failure. */
++export async function callGemini(
++  parts: GeminiPart[],
++  generationConfig: Record<string, unknown> = {},
++  timeoutMs = 25000
++): Promise<string> {
++  const key = geminiKey();
++  if (!key) throw new Error('No Gemini API key configured (set VLM_API_KEY in Vercel)');
++
++  let lastError = 'unknown error';
++  for (const model of modelList()) {
++    const controller = new AbortController();
++    const timer = setTimeout(() => controller.abort(), timeoutMs);
++    try {
++      const res = await fetch(
++        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
++        {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
++          body: JSON.stringify({ contents: [{ parts }], generationConfig }),
++          signal: controller.signal,
++        }
++      );
++      if (res.ok) {
++        const json = await res.json();
++        const out: { text?: string }[] = json?.candidates?.[0]?.content?.parts ?? [];
++        const text = out.map((p) => p.text ?? '').join('').trim();
++        if (text) return text;
++        lastError = `${model}: empty response`;
++        continue;
++      }
++      const body = (await res.text()).slice(0, 300);
++      lastError = `${model}: HTTP ${res.status} ${body}`;
++      // Bad key or quota: trying another model won't help.
++      if (res.status === 401 || res.status === 403 || res.status === 429) break;
++    } catch (err) {
++      lastError = `${model}: ${err instanceof Error ? err.message : String(err)}`;
++    } finally {
++      clearTimeout(timer);
++    }
++  }
++  throw new Error(lastError);
++}
+diff --git a/src/lib/ai/vlm.ts b/src/lib/ai/vlm.ts
+index a7a505b..f60bf68 100644
+--- a/src/lib/ai/vlm.ts
++++ b/src/lib/ai/vlm.ts
+@@ -1,5 +1,6 @@
+ import { CATEGORIES, CATEGORY_VALUES } from '@/lib/categories';
+ import type { QuickSendResponse } from '@/types';
++import { callGemini, geminiKey } from '@/lib/ai/gemini';
+ 
+ export type QuickSendResult = QuickSendResponse & { fallback?: boolean };
+ 
+@@ -11,9 +12,6 @@ const LANGUAGE_NAMES: Record<string, string> = {
+   pa: 'Punjabi',
+ };
+ 
+-// Model ids change over time. Override with the VLM_MODEL env var if this one is rejected.
+-const DEFAULT_MODEL = 'gemini-1.5-flash';
+-
+ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+ 
+ /** Returned when no API key is set or the AI call fails: the user fills the form by hand. */
+@@ -55,8 +53,10 @@ export async function analyzeImage(
+   mimeType = 'image/jpeg',
+   language = 'en'
+ ): Promise<QuickSendResult> {
+-  const key = process.env.VLM_API_KEY || process.env.GEMINI_API_KEY;
+-  if (!key || key === 'placeholder') return fallbackResult();
++  if (!geminiKey()) {
++    console.warn('QuickSend: VLM_API_KEY is missing or still a placeholder');
++    return fallbackResult();
++  }
+ 
+   let cleanBase64 = base64OrUrl;
+   let cleanMime = mimeType;
+@@ -82,39 +82,11 @@ export async function analyzeImage(
+     }
+   }
+ 
+-  const model = process.env.VLM_MODEL || DEFAULT_MODEL;
+-  const controller = new AbortController();
+-  const timer = setTimeout(() => controller.abort(), 20000);
+-
+   try {
+-    const res = await fetch(
+-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+-      {
+-        method: 'POST',
+-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+-        body: JSON.stringify({
+-          contents: [
+-            {
+-              parts: [
+-                { text: buildPrompt(language) },
+-                { inline_data: { mime_type: cleanMime, data: cleanBase64 } },
+-              ],
+-            },
+-          ],
+-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+-        }),
+-        signal: controller.signal,
+-      }
++    const text = await callGemini(
++      [{ text: buildPrompt(language) }, { inline_data: { mime_type: cleanMime, data: cleanBase64 } }],
++      { responseMimeType: 'application/json', temperature: 0.2 }
+     );
+-
+-    if (!res.ok) {
+-      console.warn(`VLM request failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+-      return fallbackResult();
+-    }
+-
+-    const json = await res.json();
+-    const parts: { text?: string }[] = json?.candidates?.[0]?.content?.parts ?? [];
+-    const text = parts.map((p) => p.text ?? '').join('').trim();
+     const cleaned = text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+     const raw = JSON.parse(cleaned);
+ 
+@@ -126,9 +98,7 @@ export async function analyzeImage(
+       description: String(raw.description ?? '').trim().slice(0, 300),
+     };
+   } catch (err) {
+-    console.warn('VLM analysis error:', err);
++    console.error('QuickSend analysis failed:', err instanceof Error ? err.message : err);
+     return fallbackResult();
+-  } finally {
+-    clearTimeout(timer);
+   }
+ }
+diff --git a/src/lib/audio/wav.ts b/src/lib/audio/wav.ts
+new file mode 100644
+index 0000000..9dcff02
+--- /dev/null
++++ b/src/lib/audio/wav.ts
+@@ -0,0 +1,48 @@
++// Gemini accepts WAV/MP3/AAC/OGG/FLAC but not WebM/MP4 containers from MediaRecorder,
++// so recordings are decoded in the browser and re-encoded as 16 kHz mono WAV.
++
++export async function blobToWav16k(blob: Blob): Promise<Blob> {
++  const arrayBuffer = await blob.arrayBuffer();
++  const Ctx: typeof AudioContext =
++    window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
++  const ctx = new Ctx();
++  try {
++    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
++    const length = Math.ceil(decoded.duration * 16000);
++    const offline = new OfflineAudioContext(1, length, 16000);
++    const src = offline.createBufferSource();
++    src.buffer = decoded;
++    src.connect(offline.destination);
++    src.start();
++    const rendered = await offline.startRendering();
++    return encodeWav(rendered.getChannelData(0), 16000);
++  } finally {
++    ctx.close().catch(() => {});
++  }
++}
++
++function encodeWav(samples: Float32Array, sampleRate: number): Blob {
++  const buffer = new ArrayBuffer(44 + samples.length * 2);
++  const view = new DataView(buffer);
++  const writeStr = (o: number, s: string) => {
++    for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i));
++  };
++  writeStr(0, 'RIFF');
++  view.setUint32(4, 36 + samples.length * 2, true);
++  writeStr(8, 'WAVE');
++  writeStr(12, 'fmt ');
++  view.setUint32(16, 16, true);
++  view.setUint16(20, 1, true); // PCM
++  view.setUint16(22, 1, true); // mono
++  view.setUint32(24, sampleRate, true);
++  view.setUint32(28, sampleRate * 2, true);
++  view.setUint16(32, 2, true);
++  view.setUint16(34, 16, true);
++  writeStr(36, 'data');
++  view.setUint32(40, samples.length * 2, true);
++  for (let i = 0; i < samples.length; i++) {
++    const s = Math.max(-1, Math.min(1, samples[i]));
++    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
++  }
++  return new Blob([buffer], { type: 'audio/wav' });
++}
+diff --git a/src/lib/i18n/bn.json b/src/lib/i18n/bn.json
+index d7508d3..f569d21 100644
+--- a/src/lib/i18n/bn.json
++++ b/src/lib/i18n/bn.json
+@@ -48,7 +48,27 @@
+     "successTitle": "সমস্যা সফলভাবে রিপোর্ট করা হয়েছে!",
+     "successDesc": "আপনার রিপোর্ট দায়িত্বশীল পৌর বিভাগে পাঠানো হয়েছে।",
+     "viewDetails": "বিস্তারিত দেখুন",
+-    "backHome": "হোম মানচিত্রে ফিরে যান"
++    "backHome": "হোম মানচিত্রে ফিরে যান",
++    "category": "বিভাগ",
++    "severity": "গুরুত্ব",
++    "description": "বিবরণ",
++    "describeIssue": "সমস্যাটি বর্ণনা করুন",
++    "retake": "আবার তুলুন",
++    "fallbackNotice": "স্বয়ংক্রিয় বিশ্লেষণ এখন পাওয়া যাচ্ছে না। অনুগ্রহ করে বিভাগ বেছে সমস্যাটি বর্ণনা করুন।",
++    "notCivic": "এটি নাগরিক সমস্যার ছবি বলে মনে হচ্ছে না। সমস্যার জায়গায় গিয়ে আবার ছবি তুলুন।",
++    "locationUnavailable": "অবস্থান এখনও পাওয়া যায়নি",
++    "analyzing": "আপনার ছবি বিশ্লেষণ করা হচ্ছে…",
++    "offlineQueued": "অফলাইন: রিপোর্ট স্থানীয়ভাবে সংরক্ষিত হয়েছে, অনলাইন হলে নিজে থেকেই সিঙ্ক হবে।",
++    "gettingLocation": "আপনার অবস্থান নেওয়া হচ্ছে…",
++    "duplicateTitle": "এটি কাছাকাছি আগেই রিপোর্ট করা হয়েছে বলে মনে হচ্ছে",
++    "duplicateHint": "বিদ্যমান রিপোর্টে আপভোট করুন, যাতে দ্রুত নজর পড়ে।",
++    "viewUpvote": "দেখুন ও আপভোট করুন",
++    "reportAnyway": "এটি আলাদা সমস্যা, তবুও রিপোর্ট করুন",
++    "reopened": "বিদ্যমান সমস্যা পুনরায় খোলা হয়েছে",
++    "reopenedDesc": "আপনার রিপোর্টের কারণে এখানে সম্প্রতি সারানো সমস্যাটি পুনরায় খোলা হয়েছে।",
++    "viewReport": "আপনার রিপোর্ট দেখুন",
++    "reportAnother": "আরেকটি সমস্যা জানান",
++    "backToMap": "মানচিত্রে ফিরুন"
+   },
+   "myReports": {
+     "title": "আমার রিপোর্ট",
+@@ -93,7 +113,8 @@
+     "or": "অথবা",
+     "emailPlaceholder": "ইমেল ঠিকানা",
+     "checkEmail": "ম্যাজিক লিঙ্কের জন্য আপনার ইমেল চেক করুন!",
+-    "signOut": "সাইন আউট"
++    "signOut": "সাইন আউট",
++    "signIn": "সাইন ইনে যান"
+   },
+   "issues": {
+     "upvote": "আপভোট",
+@@ -108,5 +129,86 @@
+     "resolved": "সমাধান হয়েছে",
+     "reopened": "পুনরায় খোলা হয়েছে",
+     "overdue": "মেয়াদোত্তীর্ণ"
++  },
++  "status": {
++    "reported": "রিপোর্ট করা হয়েছে",
++    "assigned": "নিযুক্ত",
++    "in_progress": "চলমান",
++    "pending_verification": "যাচাই বাকি",
++    "resolved": "সমাধান হয়েছে",
++    "reopened": "পুনরায় খোলা হয়েছে"
++  },
++  "category": {
++    "pothole": "গর্ত",
++    "road_damage": "ক্ষতিগ্রস্ত রাস্তা",
++    "footpath": "ভাঙা ফুটপাথ",
++    "speed_bump": "স্পিড ব্রেকার",
++    "road_marking": "রাস্তার চিহ্ন",
++    "water_leak": "জল লিক",
++    "no_water": "জল সরবরাহ নেই",
++    "water_quality": "জলের মান",
++    "drainage_overflow": "নর্দমা উপচে পড়া",
++    "power_outage": "বিদ্যুৎ নেই",
++    "exposed_wire": "খোলা তার",
++    "transformer": "ট্রান্সফর্মার সমস্যা",
++    "electric_pole": "বিদ্যুতের খুঁটি",
++    "garbage_dump": "আবর্জনার স্তূপ",
++    "overflowing_bin": "ভরা ডাস্টবিন",
++    "open_defecation": "খোলা জায়গায় মলত্যাগ",
++    "dead_animal": "মৃত প্রাণী",
++    "broken_light": "নষ্ট রাস্তার বাতি",
++    "no_light": "রাস্তার বাতি নেই",
++    "flickering_light": "মিটমিট করা বাতি",
++    "fallen_pole": "পড়ে যাওয়া খুঁটি",
++    "blocked_drain": "আটকে থাকা নর্দমা",
++    "manhole_open": "খোলা ম্যানহোল",
++    "flooding": "জলাবদ্ধতা",
++    "sewage_leak": "পয়ঃনিষ্কাশন লিক",
++    "other": "অন্যান্য"
++  },
++  "severity": {
++    "low": "কম",
++    "minor": "সামান্য",
++    "moderate": "মাঝারি",
++    "high": "উচ্চ",
++    "critical": "গুরুতর"
++  },
++  "home": {
++    "title": "নাগরিক সমস্যার মানচিত্র",
++    "subtitle": "আপনার শহরের লাইভ রিপোর্ট",
++    "live": "লাইভ",
++    "reportIssue": "সমস্যা জানান",
++    "nearby": "অগ্রাধিকার সমস্যা",
++    "nearbySub": "গুরুত্ব, ভোট ও সময় অনুযায়ী",
++    "viewAll": "সব দেখুন",
++    "empty": "এখনও কোনো সমস্যা জানানো হয়নি।",
++    "first": "প্রথম রিপোর্টটি আপনিই করুন",
++    "loadError": "সমস্যাগুলি লোড করা যায়নি"
++  },
++  "issue": {
++    "back": "ফিডে ফিরে যান",
++    "description": "বিবরণ",
++    "location": "অবস্থান",
++    "timeline": "সময়রেখা",
++    "priority": "অগ্রাধিকার",
++    "severity": "গুরুত্ব",
++    "overdue": "সময়সীমা পেরিয়েছে",
++    "reportedOn": "রিপোর্টের তারিখ",
++    "noUpdates": "এখনও কোনো আপডেট নেই",
++    "afterPhoto": "সমাধানের প্রমাণ",
++    "details": "বিস্তারিত",
++    "votes": "ভোট"
++  },
++  "voice": {
++    "start": "বলুন",
++    "stop": "থামান",
++    "listening": "শুনছি… থামাতে ট্যাপ করুন",
++    "transcribing": "লেখা হচ্ছে…",
++    "error": "লেখা যায়নি। আবার চেষ্টা করুন বা টাইপ করুন।",
++    "denied": "মাইক্রোফোনের অনুমতি বন্ধ আছে। ব্রাউজার সেটিংসে অনুমতি দিন।"
++  },
++  "common": {
++    "cancel": "বাতিল",
++    "tryAgain": "আবার চেষ্টা করুন"
+   }
+ }
+diff --git a/src/lib/i18n/en.json b/src/lib/i18n/en.json
+index 7da6f5c..f146269 100644
+--- a/src/lib/i18n/en.json
++++ b/src/lib/i18n/en.json
+@@ -48,7 +48,27 @@
+     "successTitle": "Issue Reported Successfully!",
+     "successDesc": "Your report has been auto-routed to the responsible municipal department.",
+     "viewDetails": "View Issue Details",
+-    "backHome": "Back to Home Map"
++    "backHome": "Back to Home Map",
++    "category": "Category",
++    "severity": "Severity",
++    "description": "Description",
++    "describeIssue": "Describe the issue",
++    "retake": "Retake",
++    "fallbackNotice": "Automatic analysis isn't available right now. Choose the category and describe the issue.",
++    "notCivic": "This doesn't look like a civic issue photo. Please retake it at the location of the problem.",
++    "locationUnavailable": "Location not available yet",
++    "analyzing": "Analyzing your photo…",
++    "offlineQueued": "Offline: report saved locally and will auto-sync when online.",
++    "gettingLocation": "Getting your location…",
++    "duplicateTitle": "This looks already reported nearby",
++    "duplicateHint": "Upvote the existing report so it gets attention faster.",
++    "viewUpvote": "View and upvote",
++    "reportAnyway": "It's a different issue, report anyway",
++    "reopened": "Existing issue reopened",
++    "reopenedDesc": "A recently fixed issue here was reopened because of your report.",
++    "viewReport": "View your report",
++    "reportAnother": "Report another issue",
++    "backToMap": "Back to map"
+   },
+   "myReports": {
+     "title": "My Reports",
+@@ -93,7 +113,8 @@
+     "or": "or",
+     "emailPlaceholder": "Email address",
+     "checkEmail": "Check your email for the magic link!",
+-    "signOut": "Sign Out"
++    "signOut": "Sign Out",
++    "signIn": "Go to sign in"
+   },
+   "issues": {
+     "upvote": "Upvote",
+@@ -108,5 +129,86 @@
+     "resolved": "Resolved",
+     "reopened": "Reopened",
+     "overdue": "Overdue"
++  },
++  "status": {
++    "reported": "Reported",
++    "assigned": "Assigned",
++    "in_progress": "In progress",
++    "pending_verification": "Pending verification",
++    "resolved": "Resolved",
++    "reopened": "Reopened"
++  },
++  "category": {
++    "pothole": "Pothole",
++    "road_damage": "Damaged road",
++    "footpath": "Broken footpath",
++    "speed_bump": "Speed bump",
++    "road_marking": "Road marking",
++    "water_leak": "Water leak",
++    "no_water": "No water supply",
++    "water_quality": "Water quality",
++    "drainage_overflow": "Drainage overflow",
++    "power_outage": "Power outage",
++    "exposed_wire": "Exposed wire",
++    "transformer": "Transformer issue",
++    "electric_pole": "Electric pole",
++    "garbage_dump": "Garbage dump",
++    "overflowing_bin": "Overflowing bin",
++    "open_defecation": "Open defecation",
++    "dead_animal": "Dead animal",
++    "broken_light": "Broken street light",
++    "no_light": "No street light",
++    "flickering_light": "Flickering light",
++    "fallen_pole": "Fallen pole",
++    "blocked_drain": "Blocked drain",
++    "manhole_open": "Open manhole",
++    "flooding": "Flooding",
++    "sewage_leak": "Sewage leak",
++    "other": "Other"
++  },
++  "severity": {
++    "low": "Low",
++    "minor": "Minor",
++    "moderate": "Moderate",
++    "high": "High",
++    "critical": "Critical"
++  },
++  "home": {
++    "title": "Civic issue map",
++    "subtitle": "Live reports from your city",
++    "live": "Live",
++    "reportIssue": "Report an issue",
++    "nearby": "Priority issues",
++    "nearbySub": "Ranked by severity, votes and age",
++    "viewAll": "View all",
++    "empty": "No issues reported yet.",
++    "first": "Be the first to report one",
++    "loadError": "Could not load issues"
++  },
++  "issue": {
++    "back": "Back to feed",
++    "description": "Description",
++    "location": "Location",
++    "timeline": "Timeline",
++    "priority": "Priority",
++    "severity": "Severity",
++    "overdue": "Overdue",
++    "reportedOn": "Reported",
++    "noUpdates": "No updates yet",
++    "afterPhoto": "Proof of resolution",
++    "details": "Details",
++    "votes": "Votes"
++  },
++  "voice": {
++    "start": "Speak",
++    "stop": "Stop",
++    "listening": "Listening… tap to stop",
++    "transcribing": "Transcribing…",
++    "error": "Couldn't transcribe. Try again or type instead.",
++    "denied": "Microphone access is blocked. Allow it in your browser settings."
++  },
++  "common": {
++    "cancel": "Cancel",
++    "tryAgain": "Try again"
+   }
+ }
+diff --git a/src/lib/i18n/hi.json b/src/lib/i18n/hi.json
+index 00be95b..3d0d1c9 100644
+--- a/src/lib/i18n/hi.json
++++ b/src/lib/i18n/hi.json
+@@ -48,7 +48,27 @@
+     "successTitle": "समस्या सफलतापूर्वक रिपोर्ट की गई!",
+     "successDesc": "आपकी रिपोर्ट संबंधित नगरपालिका विभाग को स्वचालित रूप से भेज दी गई है।",
+     "viewDetails": "समस्या विवरण देखें",
+-    "backHome": "होम मैप पर वापस जाएं"
++    "backHome": "होम मैप पर वापस जाएं",
++    "category": "श्रेणी",
++    "severity": "गंभीरता",
++    "description": "विवरण",
++    "describeIssue": "समस्या का वर्णन करें",
++    "retake": "दोबारा लें",
++    "fallbackNotice": "स्वचालित विश्लेषण अभी उपलब्ध नहीं है। कृपया श्रेणी चुनें और समस्या का वर्णन करें।",
++    "notCivic": "यह नागरिक समस्या की फ़ोटो नहीं लगती। कृपया समस्या वाली जगह पर दोबारा फ़ोटो लें।",
++    "locationUnavailable": "स्थान अभी उपलब्ध नहीं है",
++    "analyzing": "आपकी फ़ोटो का विश्लेषण हो रहा है…",
++    "offlineQueued": "ऑफ़लाइन: रिपोर्ट स्थानीय रूप से सहेजी गई है और ऑनलाइन होने पर अपने-आप सिंक होगी।",
++    "gettingLocation": "आपका स्थान पता किया जा रहा है…",
++    "duplicateTitle": "यह समस्या आस-पास पहले ही दर्ज है",
++    "duplicateHint": "मौजूदा रिपोर्ट को अपवोट करें ताकि उस पर जल्दी ध्यान जाए।",
++    "viewUpvote": "देखें और अपवोट करें",
++    "reportAnyway": "यह अलग समस्या है, फिर भी दर्ज करें",
++    "reopened": "मौजूदा समस्या फिर खोली गई",
++    "reopenedDesc": "आपकी रिपोर्ट के कारण यहाँ हाल में ठीक की गई समस्या फिर खोली गई।",
++    "viewReport": "अपनी रिपोर्ट देखें",
++    "reportAnother": "एक और समस्या दर्ज करें",
++    "backToMap": "मानचित्र पर वापस"
+   },
+   "myReports": {
+     "title": "मेरी रिपोर्ट",
+@@ -93,7 +113,8 @@
+     "or": "या",
+     "emailPlaceholder": "ईमेल पता",
+     "checkEmail": "मैजिक लिंक के लिए अपना ईमेल देखें!",
+-    "signOut": "साइन आउट"
++    "signOut": "साइन आउट",
++    "signIn": "साइन इन पर जाएँ"
+   },
+   "issues": {
+     "upvote": "अपवोट",
+@@ -108,5 +129,86 @@
+     "resolved": "हल किया",
+     "reopened": "फिर से खोला",
+     "overdue": "अतिदेय"
++  },
++  "status": {
++    "reported": "रिपोर्ट किया गया",
++    "assigned": "सौंपा गया",
++    "in_progress": "प्रगति में",
++    "pending_verification": "सत्यापन लंबित",
++    "resolved": "हल हो गया",
++    "reopened": "फिर खोला गया"
++  },
++  "category": {
++    "pothole": "गड्ढा",
++    "road_damage": "क्षतिग्रस्त सड़क",
++    "footpath": "टूटा फुटपाथ",
++    "speed_bump": "स्पीड ब्रेकर",
++    "road_marking": "सड़क मार्किंग",
++    "water_leak": "पानी का रिसाव",
++    "no_water": "पानी की आपूर्ति नहीं",
++    "water_quality": "पानी की गुणवत्ता",
++    "drainage_overflow": "नाली का ओवरफ्लो",
++    "power_outage": "बिजली गुल",
++    "exposed_wire": "खुला तार",
++    "transformer": "ट्रांसफॉर्मर की समस्या",
++    "electric_pole": "बिजली का खंभा",
++    "garbage_dump": "कचरे का ढेर",
++    "overflowing_bin": "भरा हुआ कूड़ेदान",
++    "open_defecation": "खुले में शौच",
++    "dead_animal": "मरा हुआ जानवर",
++    "broken_light": "खराब स्ट्रीट लाइट",
++    "no_light": "स्ट्रीट लाइट नहीं",
++    "flickering_light": "टिमटिमाती लाइट",
++    "fallen_pole": "गिरा हुआ खंभा",
++    "blocked_drain": "जाम नाली",
++    "manhole_open": "खुला मैनहोल",
++    "flooding": "जलभराव",
++    "sewage_leak": "सीवेज रिसाव",
++    "other": "अन्य"
++  },
++  "severity": {
++    "low": "कम",
++    "minor": "मामूली",
++    "moderate": "मध्यम",
++    "high": "गंभीर",
++    "critical": "अत्यंत गंभीर"
++  },
++  "home": {
++    "title": "नागरिक समस्या मानचित्र",
++    "subtitle": "आपके शहर की ताज़ा रिपोर्ट",
++    "live": "लाइव",
++    "reportIssue": "समस्या दर्ज करें",
++    "nearby": "प्राथमिकता वाली समस्याएँ",
++    "nearbySub": "गंभीरता, वोट और समय के आधार पर",
++    "viewAll": "सभी देखें",
++    "empty": "अभी तक कोई समस्या दर्ज नहीं हुई।",
++    "first": "पहली रिपोर्ट आप करें",
++    "loadError": "समस्याएँ लोड नहीं हो सकीं"
++  },
++  "issue": {
++    "back": "फ़ीड पर वापस",
++    "description": "विवरण",
++    "location": "स्थान",
++    "timeline": "समयरेखा",
++    "priority": "प्राथमिकता",
++    "severity": "गंभीरता",
++    "overdue": "समय सीमा पार",
++    "reportedOn": "रिपोर्ट की तारीख",
++    "noUpdates": "अभी कोई अपडेट नहीं",
++    "afterPhoto": "समाधान का प्रमाण",
++    "details": "विवरण देखें",
++    "votes": "वोट"
++  },
++  "voice": {
++    "start": "बोलें",
++    "stop": "रोकें",
++    "listening": "सुन रहे हैं… रोकने के लिए टैप करें",
++    "transcribing": "लिखा जा रहा है…",
++    "error": "लिख नहीं सके। दोबारा कोशिश करें या टाइप करें।",
++    "denied": "माइक्रोफ़ोन की अनुमति बंद है। ब्राउज़र सेटिंग में अनुमति दें।"
++  },
++  "common": {
++    "cancel": "रद्द करें",
++    "tryAgain": "फिर कोशिश करें"
+   }
+ }
+diff --git a/src/lib/i18n/kn.json b/src/lib/i18n/kn.json
+index 9741821..0aa6dc6 100644
+--- a/src/lib/i18n/kn.json
++++ b/src/lib/i18n/kn.json
+@@ -48,7 +48,27 @@
+     "successTitle": "ಸಮಸ್ಯೆ ಯಶಸ್ವಿಯಾಗಿ ವರದಿಯಾಗಿದೆ!",
+     "successDesc": "ನಿಮ್ಮ ವರದಿಯನ್ನು ಸಂಬಂಧಿತ ಪುರಸಭೆ ಇಲಾಖೆಗೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ರವಾನಿಸಲಾಗಿದೆ.",
+     "viewDetails": "ಸಮಸ್ಯೆಯ ವಿವರಗಳನ್ನು ವೀಕ್ಷಿಸಿ",
+-    "backHome": "ಮುಖಪುಟ ನಕ್ಷೆಗೆ ಹಿಂತಿರುಗಿ"
++    "backHome": "ಮುಖಪುಟ ನಕ್ಷೆಗೆ ಹಿಂತಿರುಗಿ",
++    "category": "ವರ್ಗ",
++    "severity": "ತೀವ್ರತೆ",
++    "description": "ವಿವರಣೆ",
++    "describeIssue": "ಸಮಸ್ಯೆಯನ್ನು ವಿವರಿಸಿ",
++    "retake": "ಮತ್ತೆ ತೆಗೆಯಿರಿ",
++    "fallbackNotice": "ಸ್ವಯಂಚಾಲಿತ ವಿಶ್ಲೇಷಣೆ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ವರ್ಗ ಆಯ್ಕೆಮಾಡಿ ಮತ್ತು ಸಮಸ್ಯೆಯನ್ನು ವಿವರಿಸಿ.",
++    "notCivic": "ಇದು ನಾಗರಿಕ ಸಮಸ್ಯೆಯ ಫೋಟೋ ಎಂದು ಕಾಣುತ್ತಿಲ್ಲ. ಸಮಸ್ಯೆ ಇರುವ ಸ್ಥಳದಲ್ಲಿ ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ.",
++    "locationUnavailable": "ಸ್ಥಳ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ",
++    "analyzing": "ನಿಮ್ಮ ಫೋಟೋವನ್ನು ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ…",
++    "offlineQueued": "ಆಫ್‌ಲೈನ್: ವರದಿಯನ್ನು ಸ್ಥಳೀಯವಾಗಿ ಉಳಿಸಲಾಗಿದೆ, ಆನ್‌ಲೈನ್ ಆದಾಗ ತಾನಾಗಿ ಸಿಂಕ್ ಆಗುತ್ತದೆ.",
++    "gettingLocation": "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ…",
++    "duplicateTitle": "ಇದು ಹತ್ತಿರದಲ್ಲಿ ಈಗಾಗಲೇ ವರದಿಯಾದಂತಿದೆ",
++    "duplicateHint": "ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ವರದಿಗೆ ಅಪ್‌ವೋಟ್ ಮಾಡಿ, ಅದರಿಂದ ಬೇಗ ಗಮನ ಸಿಗುತ್ತದೆ.",
++    "viewUpvote": "ನೋಡಿ ಮತ್ತು ಅಪ್‌ವೋಟ್ ಮಾಡಿ",
++    "reportAnyway": "ಇದು ಬೇರೆ ಸಮಸ್ಯೆ, ಆದರೂ ವರದಿ ಮಾಡಿ",
++    "reopened": "ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಸಮಸ್ಯೆಯನ್ನು ಮರು ತೆರೆಯಲಾಗಿದೆ",
++    "reopenedDesc": "ನಿಮ್ಮ ವರದಿಯಿಂದಾಗಿ ಇಲ್ಲಿ ಇತ್ತೀಚೆಗೆ ಸರಿಪಡಿಸಿದ ಸಮಸ್ಯೆಯನ್ನು ಮರು ತೆರೆಯಲಾಗಿದೆ.",
++    "viewReport": "ನಿಮ್ಮ ವರದಿ ನೋಡಿ",
++    "reportAnother": "ಇನ್ನೊಂದು ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ",
++    "backToMap": "ನಕ್ಷೆಗೆ ಹಿಂತಿರುಗಿ"
+   },
+   "myReports": {
+     "title": "ನನ್ನ ವರದಿಗಳು",
+@@ -93,7 +113,8 @@
+     "or": "ಅಥವಾ",
+     "emailPlaceholder": "ಇಮೇಲ್ ವಿಳಾಸ",
+     "checkEmail": "ಮ್ಯಾಜಿಕ್ ಲಿಂಕ್‌ಗಾಗಿ ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ!",
+-    "signOut": "ಸೈನ್ ಔಟ್"
++    "signOut": "ಸೈನ್ ಔಟ್",
++    "signIn": "ಸೈನ್ ಇನ್‌ಗೆ ಹೋಗಿ"
+   },
+   "issues": {
+     "upvote": "ಅಪ್‌ವೋಟ್",
+@@ -108,5 +129,86 @@
+     "resolved": "ಪರಿಹರಿಸಲಾಗಿದೆ",
+     "reopened": "ಮರುತೆರೆಯಲಾಗಿದೆ",
+     "overdue": "ವಿಳಂಬ"
++  },
++  "status": {
++    "reported": "ವರದಿಯಾಗಿದೆ",
++    "assigned": "ನಿಯೋಜಿಸಲಾಗಿದೆ",
++    "in_progress": "ಪ್ರಗತಿಯಲ್ಲಿದೆ",
++    "pending_verification": "ಪರಿಶೀಲನೆ ಬಾಕಿ",
++    "resolved": "ಪರಿಹರಿಸಲಾಗಿದೆ",
++    "reopened": "ಮರು ತೆರೆಯಲಾಗಿದೆ"
++  },
++  "category": {
++    "pothole": "ಗುಂಡಿ",
++    "road_damage": "ಹಾಳಾದ ರಸ್ತೆ",
++    "footpath": "ಮುರಿದ ಫುಟ್‌ಪಾತ್",
++    "speed_bump": "ಸ್ಪೀಡ್ ಬಂಪ್",
++    "road_marking": "ರಸ್ತೆ ಗುರುತು",
++    "water_leak": "ನೀರಿನ ಸೋರಿಕೆ",
++    "no_water": "ನೀರು ಪೂರೈಕೆ ಇಲ್ಲ",
++    "water_quality": "ನೀರಿನ ಗುಣಮಟ್ಟ",
++    "drainage_overflow": "ಚರಂಡಿ ಉಕ್ಕಿ ಹರಿಯುವುದು",
++    "power_outage": "ವಿದ್ಯುತ್ ಕಡಿತ",
++    "exposed_wire": "ಬಯಲು ತಂತಿ",
++    "transformer": "ಟ್ರಾನ್ಸ್‌ಫಾರ್ಮರ್ ಸಮಸ್ಯೆ",
++    "electric_pole": "ವಿದ್ಯುತ್ ಕಂಬ",
++    "garbage_dump": "ಕಸದ ರಾಶಿ",
++    "overflowing_bin": "ತುಂಬಿದ ಕಸದ ತೊಟ್ಟಿ",
++    "open_defecation": "ಬಯಲು ಶೌಚ",
++    "dead_animal": "ಸತ್ತ ಪ್ರಾಣಿ",
++    "broken_light": "ಹಾಳಾದ ಬೀದಿ ದೀಪ",
++    "no_light": "ಬೀದಿ ದೀಪ ಇಲ್ಲ",
++    "flickering_light": "ಮಿನುಗುವ ದೀಪ",
++    "fallen_pole": "ಬಿದ್ದ ಕಂಬ",
++    "blocked_drain": "ಕಟ್ಟಿಕೊಂಡ ಚರಂಡಿ",
++    "manhole_open": "ತೆರೆದ ಮ್ಯಾನ್‌ಹೋಲ್",
++    "flooding": "ನೀರು ನಿಲ್ಲುವಿಕೆ",
++    "sewage_leak": "ಒಳಚರಂಡಿ ಸೋರಿಕೆ",
++    "other": "ಇತರೆ"
++  },
++  "severity": {
++    "low": "ಕಡಿಮೆ",
++    "minor": "ಸಣ್ಣ",
++    "moderate": "ಮಧ್ಯಮ",
++    "high": "ಹೆಚ್ಚು",
++    "critical": "ಗಂಭೀರ"
++  },
++  "home": {
++    "title": "ನಾಗರಿಕ ಸಮಸ್ಯೆ ನಕ್ಷೆ",
++    "subtitle": "ನಿಮ್ಮ ನಗರದ ಲೈವ್ ವರದಿಗಳು",
++    "live": "ಲೈವ್",
++    "reportIssue": "ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ",
++    "nearby": "ಆದ್ಯತೆಯ ಸಮಸ್ಯೆಗಳು",
++    "nearbySub": "ತೀವ್ರತೆ, ಮತ ಮತ್ತು ಸಮಯದ ಆಧಾರದ ಮೇಲೆ",
++    "viewAll": "ಎಲ್ಲವನ್ನೂ ನೋಡಿ",
++    "empty": "ಇನ್ನೂ ಯಾವುದೇ ಸಮಸ್ಯೆ ವರದಿಯಾಗಿಲ್ಲ.",
++    "first": "ಮೊದಲ ವರದಿ ನೀವೇ ಮಾಡಿ",
++    "loadError": "ಸಮಸ್ಯೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ"
++  },
++  "issue": {
++    "back": "ಫೀಡ್‌ಗೆ ಹಿಂತಿರುಗಿ",
++    "description": "ವಿವರಣೆ",
++    "location": "ಸ್ಥಳ",
++    "timeline": "ಕಾಲರೇಖೆ",
++    "priority": "ಆದ್ಯತೆ",
++    "severity": "ತೀವ್ರತೆ",
++    "overdue": "ಗಡುವು ಮೀರಿದೆ",
++    "reportedOn": "ವರದಿ ದಿನಾಂಕ",
++    "noUpdates": "ಇನ್ನೂ ಯಾವುದೇ ಅಪ್‌ಡೇಟ್ ಇಲ್ಲ",
++    "afterPhoto": "ಪರಿಹಾರದ ಪುರಾವೆ",
++    "details": "ವಿವರಗಳು",
++    "votes": "ಮತಗಳು"
++  },
++  "voice": {
++    "start": "ಮಾತನಾಡಿ",
++    "stop": "ನಿಲ್ಲಿಸಿ",
++    "listening": "ಆಲಿಸಲಾಗುತ್ತಿದೆ… ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
++    "transcribing": "ಬರೆಯಲಾಗುತ್ತಿದೆ…",
++    "error": "ಬರೆಯಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
++    "denied": "ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅನುಮತಿಸಿ."
++  },
++  "common": {
++    "cancel": "ರದ್ದುಮಾಡಿ",
++    "tryAgain": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+   }
+ }
+diff --git a/src/lib/i18n/labels.ts b/src/lib/i18n/labels.ts
+new file mode 100644
+index 0000000..f00e29a
+--- /dev/null
++++ b/src/lib/i18n/labels.ts
+@@ -0,0 +1,51 @@
++import { useCallback } from 'react';
++import { useTranslation } from './context';
++import { CATEGORIES } from '@/lib/categories';
++
++const SEVERITY_KEYS = ['low', 'minor', 'moderate', 'high', 'critical'];
++
++/** Translated labels for DB enums (status, category, severity) and relative times. */
++export function useLabels() {
++  const { t, locale } = useTranslation();
++
++  const status = useCallback(
++    (s: string) => t(`status.${s}`, s.replace(/_/g, ' ')),
++    [t]
++  );
++  const category = useCallback(
++    (c?: string | null) => {
++      if (!c) return t('category.other', 'Other');
++      const fallback = CATEGORIES.find((x) => x.value === c)?.label ?? c.replace(/_/g, ' ');
++      return t(`category.${c}`, fallback);
++    },
++    [t]
++  );
++  const severity = useCallback(
++    (n: number) => t(`severity.${SEVERITY_KEYS[Math.min(4, Math.max(0, n - 1))]}`, String(n)),
++    [t]
++  );
++  const timeAgo = useCallback(
++    (iso: string) => {
++      const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
++      let value = -mins;
++      let unit: Intl.RelativeTimeFormatUnit = 'minute';
++      if (mins >= 60 * 24) { value = -Math.floor(mins / 1440); unit = 'day'; }
++      else if (mins >= 60) { value = -Math.floor(mins / 60); unit = 'hour'; }
++      try {
++        return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' }).format(value, unit);
++      } catch {
++        return new Date(iso).toLocaleDateString();
++      }
++    },
++    [locale]
++  );
++  const date = useCallback(
++    (iso: string) => {
++      try { return new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }); }
++      catch { return new Date(iso).toLocaleDateString(); }
++    },
++    [locale]
++  );
++
++  return { status, category, severity, timeAgo, date, SEVERITY_KEYS };
++}
+diff --git a/src/lib/i18n/pa.json b/src/lib/i18n/pa.json
+index 75fc779..553e977 100644
+--- a/src/lib/i18n/pa.json
++++ b/src/lib/i18n/pa.json
+@@ -48,7 +48,27 @@
+     "successTitle": "ਸਮੱਸਿਆ ਸਫਲਤਾਪੂਰਵਕ ਦਰਜ ਕੀਤੀ ਗਈ!",
+     "successDesc": "ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਜ਼ਿੰਮੇਵਾਰ ਵਿਭਾਗ ਨੂੰ ਭੇਜ ਦਿੱਤੀ ਗਈ ਹੈ।",
+     "viewDetails": "ਵੇਰਵੇ ਦੇਖੋ",
+-    "backHome": "ਹੋਮ ਨਕਸ਼ੇ 'ਤੇ ਵਾਪਸ ਜਾਓ"
++    "backHome": "ਹੋਮ ਨਕਸ਼ੇ 'ਤੇ ਵਾਪਸ ਜਾਓ",
++    "category": "ਸ਼੍ਰੇਣੀ",
++    "severity": "ਗੰਭੀਰਤਾ",
++    "description": "ਵੇਰਵਾ",
++    "describeIssue": "ਸਮੱਸਿਆ ਦਾ ਵੇਰਵਾ ਦਿਓ",
++    "retake": "ਦੁਬਾਰਾ ਖਿੱਚੋ",
++    "fallbackNotice": "ਆਟੋਮੈਟਿਕ ਵਿਸ਼ਲੇਸ਼ਣ ਹੁਣ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਸ਼੍ਰੇਣੀ ਚੁਣੋ ਅਤੇ ਸਮੱਸਿਆ ਦਾ ਵੇਰਵਾ ਦਿਓ।",
++    "notCivic": "ਇਹ ਨਾਗਰਿਕ ਸਮੱਸਿਆ ਦੀ ਫੋਟੋ ਨਹੀਂ ਲੱਗਦੀ। ਸਮੱਸਿਆ ਵਾਲੀ ਥਾਂ ਤੇ ਦੁਬਾਰਾ ਫੋਟੋ ਖਿੱਚੋ।",
++    "locationUnavailable": "ਸਥਾਨ ਹਾਲੇ ਉਪਲਬਧ ਨਹੀਂ",
++    "analyzing": "ਤੁਹਾਡੀ ਫੋਟੋ ਦਾ ਵਿਸ਼ਲੇਸ਼ਣ ਹੋ ਰਿਹਾ ਹੈ…",
++    "offlineQueued": "ਆਫ਼ਲਾਈਨ: ਰਿਪੋਰਟ ਸਥਾਨਕ ਤੌਰ ਤੇ ਸੰਭਾਲੀ ਗਈ ਹੈ ਅਤੇ ਆਨਲਾਈਨ ਹੋਣ ਤੇ ਆਪਣੇ-ਆਪ ਸਿੰਕ ਹੋਵੇਗੀ।",
++    "gettingLocation": "ਤੁਹਾਡਾ ਸਥਾਨ ਲਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
++    "duplicateTitle": "ਇਹ ਨੇੜੇ ਪਹਿਲਾਂ ਹੀ ਰਿਪੋਰਟ ਹੋਈ ਜਾਪਦੀ ਹੈ",
++    "duplicateHint": "ਮੌਜੂਦਾ ਰਿਪੋਰਟ ਨੂੰ ਅੱਪਵੋਟ ਕਰੋ ਤਾਂ ਜੋ ਉਸ ਵੱਲ ਜਲਦੀ ਧਿਆਨ ਜਾਵੇ।",
++    "viewUpvote": "ਵੇਖੋ ਅਤੇ ਅੱਪਵੋਟ ਕਰੋ",
++    "reportAnyway": "ਇਹ ਵੱਖਰੀ ਸਮੱਸਿਆ ਹੈ, ਫਿਰ ਵੀ ਰਿਪੋਰਟ ਕਰੋ",
++    "reopened": "ਮੌਜੂਦਾ ਸਮੱਸਿਆ ਮੁੜ ਖੋਲ੍ਹੀ ਗਈ",
++    "reopenedDesc": "ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਕਰਕੇ ਇੱਥੇ ਹਾਲ ਹੀ ਵਿੱਚ ਠੀਕ ਕੀਤੀ ਸਮੱਸਿਆ ਮੁੜ ਖੋਲ੍ਹੀ ਗਈ ਹੈ।",
++    "viewReport": "ਆਪਣੀ ਰਿਪੋਰਟ ਵੇਖੋ",
++    "reportAnother": "ਇੱਕ ਹੋਰ ਸਮੱਸਿਆ ਦੱਸੋ",
++    "backToMap": "ਨਕਸ਼ੇ ਤੇ ਵਾਪਸ"
+   },
+   "myReports": {
+     "title": "ਮੇਰੀਆਂ ਰਿਪੋਰਟਾਂ",
+@@ -93,7 +113,8 @@
+     "or": "ਜਾਂ",
+     "emailPlaceholder": "ਈਮੇਲ ਪਤਾ",
+     "checkEmail": "ਮੈਜਿਕ ਲਿੰਕ ਲਈ ਈਮੇਲ ਚੈੱਕ ਕਰੋ!",
+-    "signOut": "ਸਾਈਨ ਆਊਟ"
++    "signOut": "ਸਾਈਨ ਆਊਟ",
++    "signIn": "ਸਾਈਨ ਇਨ ਤੇ ਜਾਓ"
+   },
+   "issues": {
+     "upvote": "ਅੱਪਵੋਟ",
+@@ -108,5 +129,86 @@
+     "resolved": "ਹੱਲ ਹੋਇਆ",
+     "reopened": "ਦੁਬਾਰਾ ਖੋਲ੍ਹਿਆ",
+     "overdue": "ਮਿਆਦ ਪੁੱਗੀ"
++  },
++  "status": {
++    "reported": "ਰਿਪੋਰਟ ਕੀਤਾ ਗਿਆ",
++    "assigned": "ਸੌਂਪਿਆ ਗਿਆ",
++    "in_progress": "ਜਾਰੀ ਹੈ",
++    "pending_verification": "ਪੜਤਾਲ ਬਾਕੀ",
++    "resolved": "ਹੱਲ ਹੋ ਗਿਆ",
++    "reopened": "ਮੁੜ ਖੋਲ੍ਹਿਆ ਗਿਆ"
++  },
++  "category": {
++    "pothole": "ਟੋਆ",
++    "road_damage": "ਖਰਾਬ ਸੜਕ",
++    "footpath": "ਟੁੱਟਿਆ ਫੁੱਟਪਾਥ",
++    "speed_bump": "ਸਪੀਡ ਬ੍ਰੇਕਰ",
++    "road_marking": "ਸੜਕ ਦੇ ਨਿਸ਼ਾਨ",
++    "water_leak": "ਪਾਣੀ ਦਾ ਲੀਕ",
++    "no_water": "ਪਾਣੀ ਦੀ ਸਪਲਾਈ ਨਹੀਂ",
++    "water_quality": "ਪਾਣੀ ਦੀ ਗੁਣਵੱਤਾ",
++    "drainage_overflow": "ਨਾਲੀ ਓਵਰਫਲੋ",
++    "power_outage": "ਬਿਜਲੀ ਬੰਦ",
++    "exposed_wire": "ਖੁੱਲ੍ਹੀ ਤਾਰ",
++    "transformer": "ਟਰਾਂਸਫਾਰਮਰ ਦੀ ਸਮੱਸਿਆ",
++    "electric_pole": "ਬਿਜਲੀ ਦਾ ਖੰਭਾ",
++    "garbage_dump": "ਕੂੜੇ ਦਾ ਢੇਰ",
++    "overflowing_bin": "ਭਰਿਆ ਕੂੜੇਦਾਨ",
++    "open_defecation": "ਖੁੱਲ੍ਹੇ ਵਿੱਚ ਸ਼ੌਚ",
++    "dead_animal": "ਮਰਿਆ ਜਾਨਵਰ",
++    "broken_light": "ਖਰਾਬ ਸਟਰੀਟ ਲਾਈਟ",
++    "no_light": "ਸਟਰੀਟ ਲਾਈਟ ਨਹੀਂ",
++    "flickering_light": "ਟਿਮਟਿਮਾਉਂਦੀ ਲਾਈਟ",
++    "fallen_pole": "ਡਿੱਗਿਆ ਖੰਭਾ",
++    "blocked_drain": "ਜਾਮ ਨਾਲੀ",
++    "manhole_open": "ਖੁੱਲ੍ਹਾ ਮੈਨਹੋਲ",
++    "flooding": "ਪਾਣੀ ਭਰਨਾ",
++    "sewage_leak": "ਸੀਵਰੇਜ ਲੀਕ",
++    "other": "ਹੋਰ"
++  },
++  "severity": {
++    "low": "ਘੱਟ",
++    "minor": "ਮਾਮੂਲੀ",
++    "moderate": "ਦਰਮਿਆਨਾ",
++    "high": "ਵੱਧ",
++    "critical": "ਗੰਭੀਰ"
++  },
++  "home": {
++    "title": "ਨਾਗਰਿਕ ਸਮੱਸਿਆ ਨਕਸ਼ਾ",
++    "subtitle": "ਤੁਹਾਡੇ ਸ਼ਹਿਰ ਦੀਆਂ ਲਾਈਵ ਰਿਪੋਰਟਾਂ",
++    "live": "ਲਾਈਵ",
++    "reportIssue": "ਸਮੱਸਿਆ ਦੱਸੋ",
++    "nearby": "ਤਰਜੀਹੀ ਸਮੱਸਿਆਵਾਂ",
++    "nearbySub": "ਗੰਭੀਰਤਾ, ਵੋਟਾਂ ਅਤੇ ਸਮੇਂ ਅਨੁਸਾਰ",
++    "viewAll": "ਸਭ ਵੇਖੋ",
++    "empty": "ਹਾਲੇ ਤੱਕ ਕੋਈ ਸਮੱਸਿਆ ਦਰਜ ਨਹੀਂ ਹੋਈ।",
++    "first": "ਪਹਿਲੀ ਰਿਪੋਰਟ ਤੁਸੀਂ ਕਰੋ",
++    "loadError": "ਸਮੱਸਿਆਵਾਂ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀਆਂ"
++  },
++  "issue": {
++    "back": "ਫੀਡ ਤੇ ਵਾਪਸ",
++    "description": "ਵੇਰਵਾ",
++    "location": "ਸਥਾਨ",
++    "timeline": "ਸਮਾਂ-ਰੇਖਾ",
++    "priority": "ਤਰਜੀਹ",
++    "severity": "ਗੰਭੀਰਤਾ",
++    "overdue": "ਸਮਾਂ ਸੀਮਾ ਲੰਘ ਗਈ",
++    "reportedOn": "ਰਿਪੋਰਟ ਦੀ ਮਿਤੀ",
++    "noUpdates": "ਹਾਲੇ ਕੋਈ ਅੱਪਡੇਟ ਨਹੀਂ",
++    "afterPhoto": "ਹੱਲ ਦਾ ਸਬੂਤ",
++    "details": "ਵੇਰਵੇ",
++    "votes": "ਵੋਟਾਂ"
++  },
++  "voice": {
++    "start": "ਬੋਲੋ",
++    "stop": "ਰੋਕੋ",
++    "listening": "ਸੁਣ ਰਹੇ ਹਾਂ… ਰੋਕਣ ਲਈ ਟੈਪ ਕਰੋ",
++    "transcribing": "ਲਿਖਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
++    "error": "ਲਿਖਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ ਜਾਂ ਟਾਈਪ ਕਰੋ।",
++    "denied": "ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਦੀ ਇਜਾਜ਼ਤ ਬੰਦ ਹੈ। ਬ੍ਰਾਊਜ਼ਰ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਇਜਾਜ਼ਤ ਦਿਓ।"
++  },
++  "common": {
++    "cancel": "ਰੱਦ ਕਰੋ",
++    "tryAgain": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
+   }
+ }
+diff --git a/src/lib/status.ts b/src/lib/status.ts
+new file mode 100644
+index 0000000..275af8a
+--- /dev/null
++++ b/src/lib/status.ts
+@@ -0,0 +1,8 @@
++export const STATUS_COLORS: Record<string, string> = {
++  reported: '#a1a1aa',
++  assigned: '#3b82f6',
++  in_progress: '#d97706',
++  pending_verification: '#ea580c',
++  resolved: '#16a34a',
++  reopened: '#dc2626',
++};
+diff --git a/tailwind.config.ts b/tailwind.config.ts
+index c5c103d..c002c0a 100644
+--- a/tailwind.config.ts
++++ b/tailwind.config.ts
+@@ -3,25 +3,6 @@ import type { Config } from 'tailwindcss';
+ const config: Config = {
+   darkMode: 'class',
+   content: ['./src/**/*.{ts,tsx,js,jsx,mdx}'],
+-  theme: {
+-    extend: {
+-      colors: {
+-        cyan: {
+-          accent: '#06b6d4',
+-        },
+-      },
+-      fontFamily: {
+-        sans: [
+-          'var(--font-inter)',
+-          'Inter',
+-          'system-ui',
+-          '-apple-system',
+-          'sans-serif',
+-        ],
+-      },
+-    },
+-  },
+-  plugins: [],
+ };
+ 
+ export default config;

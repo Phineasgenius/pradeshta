@@ -1,5 +1,6 @@
 import { CATEGORIES, CATEGORY_VALUES } from '@/lib/categories';
 import type { QuickSendResponse } from '@/types';
+import { callGemini, geminiKey } from '@/lib/ai/gemini';
 
 export type QuickSendResult = QuickSendResponse & { fallback?: boolean };
 
@@ -10,9 +11,6 @@ const LANGUAGE_NAMES: Record<string, string> = {
   bn: 'Bengali',
   pa: 'Punjabi',
 };
-
-// Model ids change over time. Override with the VLM_MODEL env var if this one is rejected.
-const DEFAULT_MODEL = 'gemini-1.5-flash';
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -55,8 +53,10 @@ export async function analyzeImage(
   mimeType = 'image/jpeg',
   language = 'en'
 ): Promise<QuickSendResult> {
-  const key = process.env.VLM_API_KEY || process.env.GEMINI_API_KEY;
-  if (!key || key === 'placeholder') return fallbackResult();
+  if (!geminiKey()) {
+    console.warn('QuickSend: VLM_API_KEY is missing or still a placeholder');
+    return fallbackResult();
+  }
 
   let cleanBase64 = base64OrUrl;
   let cleanMime = mimeType;
@@ -82,39 +82,11 @@ export async function analyzeImage(
     }
   }
 
-  const model = process.env.VLM_MODEL || DEFAULT_MODEL;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
-
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: buildPrompt(language) },
-                { inline_data: { mime_type: cleanMime, data: cleanBase64 } },
-              ],
-            },
-          ],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-        }),
-        signal: controller.signal,
-      }
+    const text = await callGemini(
+      [{ text: buildPrompt(language) }, { inline_data: { mime_type: cleanMime, data: cleanBase64 } }],
+      { responseMimeType: 'application/json', temperature: 0.2 }
     );
-
-    if (!res.ok) {
-      console.warn(`VLM request failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
-      return fallbackResult();
-    }
-
-    const json = await res.json();
-    const parts: { text?: string }[] = json?.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.map((p) => p.text ?? '').join('').trim();
     const cleaned = text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
     const raw = JSON.parse(cleaned);
 
@@ -126,9 +98,7 @@ export async function analyzeImage(
       description: String(raw.description ?? '').trim().slice(0, 300),
     };
   } catch (err) {
-    console.warn('VLM analysis error:', err);
+    console.error('QuickSend analysis failed:', err instanceof Error ? err.message : err);
     return fallbackResult();
-  } finally {
-    clearTimeout(timer);
   }
 }

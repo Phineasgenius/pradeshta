@@ -3,19 +3,19 @@ interface BadgeProps {
   children: React.ReactNode;
 }
 
-const variants = {
-  success: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-  warning: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400',
-  danger: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400',
-  info: 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400',
-  neutral: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400',
+// Quiet, outlined labels. Colour carries meaning only through a small dot.
+const dots = {
+  success: 'bg-green-600',
+  warning: 'bg-amber-600',
+  danger: 'bg-red-600',
+  info: 'bg-blue-500',
+  neutral: 'bg-zinc-400',
 };
 
 export function Badge({ variant = 'neutral', children }: BadgeProps) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variants[variant]}`}
-    >
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+      <span className={`h-1.5 w-1.5 rounded-full ${dots[variant]}`} />
       {children}
     </span>
   );
