@@ -48,8 +48,14 @@ function cleanEnv(v: string | undefined): string | null {
   return s && s.toLowerCase() !== 'placeholder' ? s : null;
 }
 
+/** All distinct Gemini keys configured, most specific first. */
+export function geminiKeys(): string[] {
+  const keys = [process.env.GEMINI_API_KEY, process.env.VLM_API_KEY, process.env.SPEECH_API_KEY].map(cleanEnv);
+  return Array.from(new Set(keys.filter((k): k is string => !!k)));
+}
+
 export function geminiKey(): string | null {
-  return cleanEnv(process.env.GEMINI_API_KEY) ?? cleanEnv(process.env.VLM_API_KEY) ?? cleanEnv(process.env.SPEECH_API_KEY);
+  return geminiKeys()[0] ?? null;
 }
 
 async function gatewayToken(): Promise<string | null> {
@@ -145,13 +151,30 @@ async function callGeminiModel(key: string, model: string, req: AIRequest, signa
 }
 
 async function tryGemini(req: AIRequest, signal: AbortSignal, errors: string[]): Promise<AIResult | null> {
-  const key = geminiKey();
-  if (!key) {
+  const keys = geminiKeys();
+  if (!keys.length) {
     errors.push('gemini: no API key');
     return null;
   }
+  for (const [i, key] of keys.entries()) {
+    const r = await tryGeminiKey(key, req, signal, errors);
+    if (r === 'bad_key') {
+      errors.push(`gemini: key #${i + 1} rejected`);
+      continue; // another configured key may be valid
+    }
+    return r;
+  }
+  return null;
+}
+
+async function tryGeminiKey(
+  key: string,
+  req: AIRequest,
+  signal: AbortSignal,
+  errors: string[]
+): Promise<AIResult | null | 'bad_key'> {
   const tried = new Set<string>();
-  const run = async (models: string[]): Promise<AIResult | null | 'stop'> => {
+  const run = async (models: string[]): Promise<AIResult | null | 'stop' | 'bad_key'> => {
     for (const model of models) {
       if (tried.has(model) || signal.aborted) continue;
       tried.add(model);
@@ -161,11 +184,12 @@ async function tryGemini(req: AIRequest, signal: AbortSignal, errors: string[]):
         return { text, provider: 'gemini', model };
       } catch (err) {
         const status = err instanceof HttpError ? err.status : 0;
-        errors.push(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(msg.slice(0, 160));
         if (model === lastGoodGeminiModel) lastGoodGeminiModel = null;
-        // Bad key / quota / blocked content: other Gemini models won't help.
-        if (status === 400 && /API_KEY|api key/i.test(String(err))) return 'stop';
-        if (status === 401 || status === 403 || status === 429 || status === 422) return 'stop';
+        if ((status === 400 && /API_KEY_INVALID|API key not valid/i.test(msg)) || status === 401 || status === 403) return 'bad_key';
+        // Quota / blocked content: other Gemini models won't help.
+        if (status === 429 || status === 422) return 'stop';
       }
     }
     return null;
@@ -240,6 +264,8 @@ export async function generate(req: AIRequest): Promise<AIResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), req.timeoutMs ?? 24_000);
   const errors: string[] = [];
+  // Never leak keys into logs/responses
+  const scrub = (e: string) => e.replace(/AIza[0-9A-Za-z_-]{20,}/g, 'AIza***');
   try {
     const g = await tryGemini(req, controller.signal, errors);
     if (g) return g;
@@ -248,7 +274,7 @@ export async function generate(req: AIRequest): Promise<AIResult> {
   } finally {
     clearTimeout(timer);
   }
-  throw new Error(`All AI providers failed: ${errors.join(' | ').slice(0, 900)}`);
+  throw new Error(`All AI providers failed: ${scrub(errors.join(' | ')).slice(0, 900)}`);
 }
 
 /** Parses JSON from a model reply, tolerating code fences or stray prose. */
