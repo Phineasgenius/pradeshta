@@ -95,33 +95,29 @@ export function Navbar() {
             );
           })}
 
-          {/* Quick link to officer dashboard if officer or admin */}
-          {signedIn && (userRole === 'officer' || userRole === 'dept_admin' || userRole === 'admin') && (
-            <Link
-              href="/officer"
-              className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
-                pathname.startsWith('/officer')
-                  ? 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 ring-1 ring-purple-500/20'
-                  : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30'
-              }`}
-            >
-              👮‍♂️ Officer Queue
-            </Link>
-          )}
+          {/* Officer portal link */}
+          <Link
+            href={signedIn && (userRole === 'officer' || userRole === 'dept_admin' || userRole === 'admin') ? '/officer' : '/officer/login'}
+            className={`relative rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
+              pathname.startsWith('/officer')
+                ? 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 ring-1 ring-teal-500/20 font-bold'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-teal-700 dark:hover:text-teal-300 hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60'
+            }`}
+          >
+            👮‍♂️ {signedIn && (userRole === 'officer' || userRole === 'dept_admin') ? 'Officer Queue' : 'Officer'}
+          </Link>
 
-          {/* Quick link to admin operations if admin */}
-          {signedIn && userRole === 'admin' && (
-            <Link
-              href="/admin"
-              className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
-                pathname.startsWith('/admin')
-                  ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-500/20'
-                  : 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
-              }`}
-            >
-              🏛️ Admin Portal
-            </Link>
-          )}
+          {/* Admin portal link */}
+          <Link
+            href={signedIn && userRole === 'admin' ? '/admin' : '/admin/login'}
+            className={`relative rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
+              pathname.startsWith('/admin')
+                ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-500/20 font-bold'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60'
+            }`}
+          >
+            🏛️ Admin
+          </Link>
         </nav>
 
         {/* Right: Controls & Profile / Sign in */}

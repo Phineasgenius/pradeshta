@@ -1,3 +1,5 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AdminDashboardView } from '@/components/admin/admin-dashboard-view';
@@ -6,8 +8,32 @@ import type { Department, Issue } from '@/types';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
-  const admin = createAdminClient();
+  const cookieStore = await cookies();
+  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const admin = createAdminClient();
+
+  let isAdmin = hasAdminCookie;
+  if (!isAdmin && user) {
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (profile?.role === 'admin') {
+      isAdmin = true;
+    }
+  }
+
+  if (!isAdmin) {
+    redirect('/admin/login');
+  }
 
   // Fetch issues
   const { data: issuesData } = await admin

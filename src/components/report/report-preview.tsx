@@ -105,20 +105,75 @@ export function ReportPreview({
         </p>
       )}
 
-      {/* Category selector */}
+      {/* Category selector color-coded by severity */}
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">{t('report.category', 'Category')}</label>
-        <select
-          value={draft.category}
-          onChange={(e) => onChange({ category: e.target.value })}
-          className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {L.category(c.value)}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+            {t('report.category', 'Category')}
+          </label>
+          {(() => {
+            const catSev = CATEGORIES.find((c) => c.value === draft.category)?.defaultSeverity || draft.severity || 3;
+            const style = SEVERITY_CONFIG[catSev] || SEVERITY_CONFIG[3];
+            return (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${style.bgColor} ${style.textColor} ${style.borderColor}`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: style.color }} />
+                Level {catSev}: {style.label}
+              </span>
+            );
+          })()}
+        </div>
+        <div className="relative">
+          <select
+            value={draft.category}
+            onChange={(e) => {
+              const newCat = e.target.value;
+              const autoSev = CATEGORIES.find((c) => c.value === newCat)?.defaultSeverity || 3;
+              onChange({ category: newCat, severity: autoSev });
+            }}
+            style={{
+              borderColor: SEVERITY_CONFIG[CATEGORIES.find((c) => c.value === draft.category)?.defaultSeverity || 3]?.color,
+            }}
+            className="w-full rounded-xl border-2 bg-white dark:bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm transition-colors"
+          >
+            <optgroup label="🔴 Critical / Urgent (Level 5)">
+              {CATEGORIES.filter((c) => c.defaultSeverity === 5).map((c) => (
+                <option key={c.value} value={c.value}>
+                  🔴 Critical (L5) · {L.category(c.value)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🟠 Severe Hazards (Level 4)">
+              {CATEGORIES.filter((c) => c.defaultSeverity === 4).map((c) => (
+                <option key={c.value} value={c.value}>
+                  🟠 Severe (L4) · {L.category(c.value)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🟡 Moderate Issues (Level 3)">
+              {CATEGORIES.filter((c) => c.defaultSeverity === 3).map((c) => (
+                <option key={c.value} value={c.value}>
+                  🟡 Moderate (L3) · {L.category(c.value)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🔵 Minor Disruptions (Level 2)">
+              {CATEGORIES.filter((c) => c.defaultSeverity === 2).map((c) => (
+                <option key={c.value} value={c.value}>
+                  🔵 Minor (L2) · {L.category(c.value)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🟢 Low Impact Maintenance (Level 1)">
+              {CATEGORIES.filter((c) => c.defaultSeverity === 1).map((c) => (
+                <option key={c.value} value={c.value}>
+                  🟢 Low Impact (L1) · {L.category(c.value)}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </div>
       </div>
 
       {/* Severity Color-Coded Selector */}

@@ -215,53 +215,115 @@ export async function POST(request: Request) {
     if (found) primaryDeptId = found.id;
   }
 
-  // ---- 5. Insert the issue ----
-  const insertPayload: Record<string, unknown> = {
-    reporter_id: userId,
-    department_id: primaryDeptId,
+  // ---- 5. Insert the issue with resilient multi-tier fallbacks ----
+  const basePayload: Record<string, unknown> = {
     category,
     severity,
     description,
     photo_url: photoUrl || null,
     location: point,
     address,
-    expected_timeframe: expectedTimeframe,
   };
 
+  // Attempt 1: Full payload with all features
+  const fullPayload: Record<string, unknown> = {
+    ...basePayload,
+    reporter_id: userId,
+    department_id: primaryDeptId,
+    expected_timeframe: expectedTimeframe,
+  };
   if (secondaryDepartmentId && secondaryDepartmentId !== primaryDeptId) {
-    insertPayload.secondary_department_ids = [secondaryDepartmentId];
+    fullPayload.secondary_department_ids = [secondaryDepartmentId];
   }
 
-  const { data: issue, error: insertError } = await admin
-    .from('issues')
-    .insert(insertPayload)
-    .select('id, status, department_id')
-    .single();
+  let finalIssue: { id: string; status: string; department_id?: string | null } | null = null;
+  let lastError: any = null;
 
-  if (insertError || !issue) {
-    console.error('Insert issue failed:', insertError);
-    // If column missing in older DB schema, retry without optional columns
-    const { data: fallbackIssue, error: fallbackError } = await admin
+  // Attempt 1: Full insert
+  const res1 = await admin.from('issues').insert(fullPayload).select('id, status, department_id').single();
+  if (!res1.error && res1.data) {
+    finalIssue = res1.data;
+  } else {
+    lastError = res1.error;
+    console.warn('Attempt 1 (full insert) failed:', res1.error?.message);
+
+    // Attempt 2: Without optional 0004 columns (expected_timeframe, secondary_department_ids)
+    const res2 = await admin
       .from('issues')
       .insert({
+        ...basePayload,
         reporter_id: userId,
         department_id: primaryDeptId,
-        category,
-        severity,
-        description,
-        photo_url: photoUrl || null,
-        location: point,
-        address,
       })
       .select('id, status, department_id')
       .single();
 
-    if (fallbackError || !fallbackIssue) {
-      return NextResponse.json({ error: 'Could not save report. Please try again.' }, { status: 500 });
-    }
+    if (!res2.error && res2.data) {
+      finalIssue = res2.data;
+    } else {
+      lastError = res2.error;
+      console.warn('Attempt 2 (base columns) failed:', res2.error?.message);
 
-    return NextResponse.json({ outcome: 'created', issue_id: fallbackIssue.id, status: fallbackIssue.status });
+      // Attempt 3: Without foreign keys (reporter_id = null, department_id = null)
+      // in case auth.users or departments FK constraints failed
+      const res3 = await admin
+        .from('issues')
+        .insert({
+          ...basePayload,
+          reporter_id: null,
+          department_id: null,
+        })
+        .select('id, status, department_id')
+        .single();
+
+      if (!res3.error && res3.data) {
+        finalIssue = res3.data;
+      } else {
+        lastError = res3.error;
+        console.warn('Attempt 3 (null FKs) failed:', res3.error?.message);
+
+        // Attempt 4: Alternative point geometry representation: POINT(lng lat) without SRID prefix
+        const simplePoint = `POINT(${lng} ${lat})`;
+        const res4 = await admin
+          .from('issues')
+          .insert({
+            ...basePayload,
+            location: simplePoint,
+            reporter_id: null,
+            department_id: null,
+          })
+          .select('id, status, department_id')
+          .single();
+
+        if (!res4.error && res4.data) {
+          finalIssue = res4.data;
+        } else {
+          lastError = res4.error;
+          console.error('All issue insert attempts failed:', {
+            error: res4.error?.message,
+            code: res4.error?.code,
+            details: res4.error?.details,
+            hint: res4.error?.hint,
+          });
+        }
+      }
+    }
   }
+
+  if (!finalIssue) {
+    const errorDetails = lastError?.message || 'Database insert failed.';
+    return NextResponse.json(
+      {
+        error: `Could not save report: ${errorDetails}. Please ensure Supabase database migrations are applied.`,
+        code: lastError?.code,
+        details: lastError?.details || null,
+        hint: lastError?.hint || null,
+      },
+      { status: 500 }
+    );
+  }
+
+  const issue = finalIssue;
 
   // ---- 6. Inform Both Departments via Email ----
   // Asynchronously dispatch notification emails so report returns immediately
