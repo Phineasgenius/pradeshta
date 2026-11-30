@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
 import { useTheme } from '@/hooks/useTheme';
 import type { LatLng } from '@/types';
@@ -35,9 +36,10 @@ export default function MapInner({
   className,
 }: MapInnerProps) {
   const { theme } = useTheme();
+  const [cartoFailed, setCartoFailed] = useState(false);
   const defaultCenter = center || { lat: 12.9716, lng: 77.5946 };
 
-  const useCarto = Boolean(CARTO_API_KEY);
+  const useCarto = Boolean(CARTO_API_KEY) && !cartoFailed;
   const tileUrl = useCarto ? CARTO_TILES[theme] : OSM_TILE;
   const attribution = useCarto ? CARTO_ATTRIBUTION : OSM_ATTRIBUTION;
 
@@ -48,7 +50,20 @@ export default function MapInner({
       className={`h-full w-full rounded-2xl ${!useCarto ? 'osm-dark-tiles' : ''} ${className || ''}`}
       zoomControl={false}
     >
-      <TileLayer key={`${useCarto ? 'carto' : 'osm'}-${theme}`} url={tileUrl} attribution={attribution} />
+      <TileLayer
+        key={useCarto ? `carto-${theme}` : 'osm'}
+        url={tileUrl}
+        attribution={attribution}
+        eventHandlers={
+          useCarto
+            ? {
+                tileerror: () => {
+                  setCartoFailed(true);
+                },
+              }
+            : undefined
+        }
+      />
       {children}
     </MapContainer>
   );
