@@ -52,11 +52,13 @@ VALUES ('issue-photos', 'issue-photos', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
 
 -- Allow public access to read photos
+DROP POLICY IF EXISTS "Public Read Issue Photos" ON storage.objects;
 CREATE POLICY "Public Read Issue Photos"
   ON storage.objects FOR SELECT
   USING (bucket_id = 'issue-photos');
 
 -- Allow both authenticated and anonymous users to upload issue photos
+DROP POLICY IF EXISTS "Public Upload Issue Photos" ON storage.objects;
 CREATE POLICY "Public Upload Issue Photos"
   ON storage.objects FOR INSERT
   WITH CHECK (bucket_id = 'issue-photos');

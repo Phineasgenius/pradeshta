@@ -321,40 +321,32 @@ ALTER TABLE public.user_badges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.department_tokens ENABLE ROW LEVEL SECURITY;
 
--- Allow public read
-DO $$ BEGIN
-  CREATE POLICY "Public read profiles" ON public.profiles FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- Idempotent RLS Policies
+DROP POLICY IF EXISTS "Public read profiles" ON public.profiles;
+CREATE POLICY "Public read profiles" ON public.profiles FOR SELECT USING (true);
 
-DO $$ BEGIN
-  CREATE POLICY "Public read departments" ON public.departments FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public read departments" ON public.departments;
+CREATE POLICY "Public read departments" ON public.departments FOR SELECT USING (true);
 
-DO $$ BEGIN
-  CREATE POLICY "Public read issues" ON public.issues FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public read issues" ON public.issues;
+CREATE POLICY "Public read issues" ON public.issues FOR SELECT USING (true);
 
-DO $$ BEGIN
-  CREATE POLICY "Public insert issues" ON public.issues FOR INSERT WITH CHECK (true);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public insert issues" ON public.issues;
+CREATE POLICY "Public insert issues" ON public.issues FOR INSERT WITH CHECK (true);
 
-DO $$ BEGIN
-  CREATE POLICY "Public read config" ON public.app_config FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public read config" ON public.app_config;
+CREATE POLICY "Public read config" ON public.app_config FOR SELECT USING (true);
 
-DO $$ BEGIN
-  CREATE POLICY "Public read department_tokens" ON public.department_tokens FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public read department_tokens" ON public.department_tokens;
+CREATE POLICY "Public read department_tokens" ON public.department_tokens FOR SELECT USING (true);
 
 -- 14. STORAGE BUCKET: issue-photos
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('issue-photos', 'issue-photos', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
 
-DO $$ BEGIN
-  CREATE POLICY "Public Read Issue Photos" ON storage.objects FOR SELECT USING (bucket_id = 'issue-photos');
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public Read Issue Photos" ON storage.objects;
+CREATE POLICY "Public Read Issue Photos" ON storage.objects FOR SELECT USING (bucket_id = 'issue-photos');
 
-DO $$ BEGIN
-  CREATE POLICY "Public Upload Issue Photos" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'issue-photos');
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DROP POLICY IF EXISTS "Public Upload Issue Photos" ON storage.objects;
+CREATE POLICY "Public Upload Issue Photos" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'issue-photos');
