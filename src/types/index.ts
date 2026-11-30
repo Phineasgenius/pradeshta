@@ -124,6 +124,7 @@ export interface QuickSendResponse {
   category: string;
   severity: number;
   description: string;
+  expected_timeframe?: string;
 }
 
 export interface OfflineDraft {

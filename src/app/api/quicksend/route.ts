@@ -32,7 +32,8 @@ export async function POST(request: Request) {
     return NextResponse.json(await analyzeImage(image, mime, language));
   } catch (err) {
     // Never block reporting because the AI failed (rate limit, bad model name, timeout)
-    console.error('QuickSend failed:', err);
-    return NextResponse.json(fallbackResult());
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error('QuickSend failed:', errMsg);
+    return NextResponse.json(fallbackResult(errMsg));
   }
 }

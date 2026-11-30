@@ -49,7 +49,7 @@ export async function POST(request: Request) {
         {
           text: `Transcribe this short voice note, spoken by a citizen reporting a civic problem (road, water, power, garbage, street light, drainage). The speaker most likely uses ${langName}, but may mix in English words. Write the transcription in the script of the language actually spoken. Return ONLY the transcription text. If there is no intelligible speech, return an empty string.`,
         },
-        { inline_data: { mime_type: mime, data } },
+        { inlineData: { mimeType: mime, data } },
       ],
       { temperature: 0 }
     );

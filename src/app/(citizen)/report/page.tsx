@@ -115,7 +115,7 @@ export default function ReportPage() {
         category: analysis.category || 'other',
         severity: analysis.severity || 3,
         description: analysis.description || '',
-        expectedTimeframe: '3d',
+        expectedTimeframe: analysis.expected_timeframe || (analysis.severity >= 4 ? '24h' : '3d'),
       });
       setFallback(false);
       setBlocked(!analysis.is_valid && analysis.confidence >= BLOCK_CONFIDENCE);
