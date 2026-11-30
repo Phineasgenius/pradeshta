@@ -1,0 +1,7 @@
+{
+  "app": { "name": "প্রদেশ্ট", "tagline": "রিপোর্ট · ট্র্যাক · সমাধান" },
+  "nav": { "home": "হোম", "report": "রিপোর্ট", "feed": "ফিড", "myReports": "আমার রিপোর্ট", "profile": "প্রোফাইল", "login": "লগইন" },
+  "report": { "title": "সমস্যা রিপোর্ট করুন", "takePhoto": "ছবি তুলুন", "submitting": "জমা হচ্ছে...", "submit": "রিপোর্ট জমা দিন", "queued": "অফলাইনে সংরক্ষিত" },
+  "issues": { "upvote": "আপভোট", "downvote": "ডাউনভোট", "confirmFix": "ঠিক হয়েছে নিশ্চিত করুন", "disputeFix": "বিতর্ক", "status": "অবস্থা", "reported": "রিপোর্ট করা হয়েছে", "assigned": "নিয়োগ করা হয়েছে", "inProgress": "চলমান", "pendingVerification": "যাচাই মুলতুবি", "resolved": "সমাধান হয়েছে", "reopened": "পুনরায় খোলা হয়েছে", "overdue": "মেয়াদোত্তীর্ণ" },
+  "auth": { "signInGoogle": "Google দিয়ে চালিয়ে যান", "signInEmail": "ইমেল দিয়ে সাইন ইন", "guestReport": "অতিথি হিসেবে রিপোর্ট করুন", "signOut": "সাইন আউট" }
+}

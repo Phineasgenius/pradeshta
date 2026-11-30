@@ -1,0 +1,7 @@
+{
+  "app": { "name": "ಪ್ರದೇಶ್ಟ", "tagline": "ವರದಿ · ಟ್ರ್ಯಾಕ್ · ಪರಿಹಾರ" },
+  "nav": { "home": "ಮುಖಪುಟ", "report": "ವರದಿ", "feed": "ಫೀಡ್", "myReports": "ನನ್ನ ವರದಿಗಳು", "profile": "ಪ್ರೊಫೈಲ್", "login": "ಲಾಗಿನ್" },
+  "report": { "title": "ಸಮಸ್ಯೆಯನ್ನು ವರದಿ ಮಾಡಿ", "takePhoto": "ಫೋಟೋ ತೆಗೆಯಿರಿ", "submitting": "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ...", "submit": "ವರದಿ ಸಲ್ಲಿಸಿ", "queued": "ಆಫ್‌ಲೈನ್ ಉಳಿಸಲಾಗಿದೆ" },
+  "issues": { "upvote": "ಅಪ್‌ವೋಟ್", "downvote": "ಡೌನ್‌ವೋಟ್", "confirmFix": "ಸರಿಪಡಿಸಲಾಗಿದೆ ಎಂದು ದೃಢೀಕರಿಸಿ", "disputeFix": "ವಿವಾದ", "status": "ಸ್ಥಿತಿ", "reported": "ವರದಿ ಮಾಡಲಾಗಿದೆ", "assigned": "ನಿಯೋಜಿಸಲಾಗಿದೆ", "inProgress": "ಪ್ರಗತಿಯಲ್ಲಿದೆ", "pendingVerification": "ಪರಿಶೀಲನೆ ಬಾಕಿ", "resolved": "ಪರಿಹರಿಸಲಾಗಿದೆ", "reopened": "ಮರುತೆರೆಯಲಾಗಿದೆ", "overdue": "ವಿಳಂಬ" },
+  "auth": { "signInGoogle": "Google ನೊಂದಿಗೆ ಮುಂದುವರಿಸಿ", "signInEmail": "ಇಮೇಲ್ ಮೂಲಕ ಸೈನ್ ಇನ್", "guestReport": "ಅತಿಥಿಯಾಗಿ ವರದಿ ಮಾಡಿ", "signOut": "ಸೈನ್ ಔಟ್" }
+}

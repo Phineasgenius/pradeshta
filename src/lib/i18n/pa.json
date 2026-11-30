@@ -1,0 +1,7 @@
+{
+  "app": { "name": "ਪ੍ਰਦੇਸ਼ਟ", "tagline": "ਰਿਪੋਰਟ · ਟਰੈਕ · ਹੱਲ" },
+  "nav": { "home": "ਹੋਮ", "report": "ਰਿਪੋਰਟ", "feed": "ਫੀਡ", "myReports": "ਮੇਰੀਆਂ ਰਿਪੋਰਟਾਂ", "profile": "ਪ੍ਰੋਫਾਈਲ", "login": "ਲੌਗਇਨ" },
+  "report": { "title": "ਸਮੱਸਿਆ ਦੀ ਰਿਪੋਰਟ ਕਰੋ", "takePhoto": "ਫੋਟੋ ਖਿੱਚੋ", "submitting": "ਜਮ੍ਹਾ ਹੋ ਰਿਹਾ ਹੈ...", "submit": "ਰਿਪੋਰਟ ਜਮ੍ਹਾ ਕਰੋ", "queued": "ਔਫਲਾਈਨ ਸੁਰੱਖਿਅਤ" },
+  "issues": { "upvote": "ਅੱਪਵੋਟ", "downvote": "ਡਾਊਨਵੋਟ", "confirmFix": "ਠੀਕ ਹੋਣ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ", "disputeFix": "ਵਿਵਾਦ", "status": "ਸਥਿਤੀ", "reported": "ਰਿਪੋਰਟ ਕੀਤੀ", "assigned": "ਸੌਂਪੀ ਗਈ", "inProgress": "ਜਾਰੀ", "pendingVerification": "ਤਸਦੀਕ ਬਾਕੀ", "resolved": "ਹੱਲ ਹੋਇਆ", "reopened": "ਦੁਬਾਰਾ ਖੋਲ੍ਹਿਆ", "overdue": "ਮਿਆਦ ਪੁੱਗੀ" },
+  "auth": { "signInGoogle": "Google ਨਾਲ ਜਾਰੀ ਰੱਖੋ", "signInEmail": "ਈਮੇਲ ਨਾਲ ਸਾਈਨ ਇਨ", "guestReport": "ਮਹਿਮਾਨ ਵਜੋਂ ਰਿਪੋਰਟ ਕਰੋ", "signOut": "ਸਾਈਨ ਆਊਟ" }
+}

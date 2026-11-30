@@ -1,0 +1,7 @@
+{
+  "app": { "name": "प्रदेश्ट", "tagline": "रिपोर्ट · ट्रैक · समाधान" },
+  "nav": { "home": "होम", "report": "रिपोर्ट", "feed": "फ़ीड", "myReports": "मेरी रिपोर्ट", "profile": "प्रोफ़ाइल", "login": "लॉगिन" },
+  "report": { "title": "समस्या की रिपोर्ट करें", "takePhoto": "फोटो लें", "submitting": "सबमिट हो रहा है...", "submit": "रिपोर्ट सबमिट करें", "queued": "ऑफ़लाइन सेव — कनेक्ट होने पर सिंक होगा" },
+  "issues": { "upvote": "अपवोट", "downvote": "डाउनवोट", "confirmFix": "ठीक की पुष्टि करें", "disputeFix": "विवाद", "status": "स्थिति", "reported": "रिपोर्ट किया", "assigned": "सौंपा गया", "inProgress": "प्रगति में", "pendingVerification": "सत्यापन लंबित", "resolved": "हल किया", "reopened": "फिर से खोला", "overdue": "अतिदेय" },
+  "auth": { "signInGoogle": "Google से जारी रखें", "signInEmail": "ईमेल से साइन इन", "guestReport": "अतिथि के रूप में रिपोर्ट करें", "signOut": "साइन आउट" }
+}

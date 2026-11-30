@@ -1,0 +1,7 @@
+{
+  "app": { "name": "Pradeshta", "tagline": "Report · Track · Resolve" },
+  "nav": { "home": "Home", "report": "Report", "feed": "Feed", "myReports": "My Reports", "profile": "Profile", "login": "Login" },
+  "report": { "title": "Report an Issue", "takePhoto": "Take Photo", "submitting": "Submitting...", "submit": "Submit Report", "queued": "Saved offline — will sync when connected" },
+  "issues": { "upvote": "Upvote", "downvote": "Downvote", "confirmFix": "Confirm Fix", "disputeFix": "Dispute Fix", "status": "Status", "reported": "Reported", "assigned": "Assigned", "inProgress": "In Progress", "pendingVerification": "Pending Verification", "resolved": "Resolved", "reopened": "Reopened", "overdue": "Overdue" },
+  "auth": { "signInGoogle": "Continue with Google", "signInEmail": "Sign in with email", "guestReport": "Report as Guest", "signOut": "Sign Out" }
+}
