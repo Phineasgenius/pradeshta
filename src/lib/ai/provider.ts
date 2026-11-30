@@ -36,11 +36,12 @@ const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 // Current models first; "-latest" aliases are Google-maintained pointers.
 const DEFAULT_GEMINI_MODELS = [
   'gemini-3.5-flash',
-  'gemini-3.6-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
   'gemini-flash-latest',
   'gemini-flash-lite-latest',
 ];
+const PER_MODEL_TIMEOUT_MS = 11_000;
 const DEFAULT_GATEWAY_MODELS = ['google/gemini-3.5-flash', 'google/gemini-3.5-flash-lite'];
 
 function cleanEnv(v: string | undefined): string | null {
@@ -179,7 +180,9 @@ async function tryGeminiKey(
       if (tried.has(model) || signal.aborted) continue;
       tried.add(model);
       try {
-        const text = await callGeminiModel(key, model, req, signal);
+        // Cap each attempt so one overloaded/slow model can't eat the whole budget
+        const attempt = AbortSignal.any([signal, AbortSignal.timeout(PER_MODEL_TIMEOUT_MS)]);
+        const text = await callGeminiModel(key, model, req, attempt);
         lastGoodGeminiModel = model;
         return { text, provider: 'gemini', model };
       } catch (err) {
