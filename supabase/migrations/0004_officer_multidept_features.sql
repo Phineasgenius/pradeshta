@@ -62,7 +62,8 @@ CREATE POLICY "Public Upload Issue Photos"
   WITH CHECK (bucket_id = 'issue-photos');
 
 -- 5. Update issues_ranked view to include expected_timeframe & secondary_department_ids
-CREATE OR REPLACE VIEW public.issues_ranked AS
+DROP VIEW IF EXISTS public.issues_ranked CASCADE;
+CREATE VIEW public.issues_ranked AS
 SELECT
   i.id,
   i.reporter_id,

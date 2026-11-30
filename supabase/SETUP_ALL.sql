@@ -168,7 +168,8 @@ CREATE TABLE IF NOT EXISTS public.department_tokens (
 );
 
 -- 9. RANKED ISSUES VIEW
-CREATE OR REPLACE VIEW public.issues_ranked AS
+DROP VIEW IF EXISTS public.issues_ranked CASCADE;
+CREATE VIEW public.issues_ranked AS
 SELECT
   i.id,
   i.reporter_id,
