@@ -3,45 +3,72 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const tabs = [
-  { href: '/', label: 'Home', icon: '🏠' },
-  { href: '/feed', label: 'Feed', icon: '📋' },
-  { href: '/report', label: 'Report', icon: '📷', accent: true },
-  { href: '/my-reports', label: 'Reports', icon: '📝' },
-  { href: '/profile', label: 'Profile', icon: '👤' },
-];
-
 export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950">
-      <div className="flex items-center justify-around py-2">
-        {tabs.map((tab) => {
-          const active = pathname === tab.href;
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-xs transition ${
-                tab.accent
-                  ? 'text-white'
-                  : active
-                    ? 'text-cyan-600'
-                    : 'text-gray-500 dark:text-gray-400'
-              }`}
-            >
-              {tab.accent ? (
-                <span className="flex h-12 w-12 -mt-6 items-center justify-center rounded-full bg-cyan-600 text-white text-xl shadow-lg">
-                  {tab.icon}
-                </span>
-              ) : (
-                <span className="text-lg">{tab.icon}</span>
-              )}
-              <span>{tab.label}</span>
-            </Link>
-          );
-        })}
+    <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
+      <div className="flex items-center justify-around h-16 px-2">
+        <Link
+          href="/"
+          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+            pathname === '/' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
+          }`}
+        >
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span>Home</span>
+        </Link>
+
+        <Link
+          href="/feed"
+          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+            pathname === '/feed' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
+          }`}
+        >
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          <span>Feed</span>
+        </Link>
+
+        <Link
+          href="/report"
+          className="flex flex-col items-center -mt-5"
+          aria-label="Report an issue"
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cyan-600 hover:bg-cyan-700 text-white shadow-lg shadow-cyan-600/25 transition">
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+          </span>
+          <span className="mt-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">Report</span>
+        </Link>
+
+        <Link
+          href="/my-reports"
+          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+            pathname === '/my-reports' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
+          }`}
+        >
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          <span>Reports</span>
+        </Link>
+
+        <Link
+          href="/profile"
+          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+            pathname === '/profile' ? 'text-cyan-600 dark:text-cyan-400' : 'text-zinc-500 dark:text-zinc-400'
+          }`}
+        >
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span>Profile</span>
+        </Link>
       </div>
     </nav>
   );

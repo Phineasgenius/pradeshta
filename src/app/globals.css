@@ -8,16 +8,30 @@
 .leaflet-container {
   height: 100%;
   width: 100%;
+  font-family: inherit;
 }
 
-/* Smooth transitions for dark mode */
-* {
+/* Dark mode filter for OpenStreetMap fallback tiles when CARTO API key is not set */
+.dark .osm-dark-tiles .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+}
+
+/* Smooth transitions for light/dark mode */
+body,
+nav,
+main,
+section,
+div,
+button,
+a,
+input {
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-/* Scrollbar styling */
+/* Minimal scrollbar */
 ::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -25,10 +39,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 2px;
+  background: #cbd5e1;
+  border-radius: 9999px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #475569;
+  background: #3f3f46;
 }

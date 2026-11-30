@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
+import { Navbar } from '@/components/layout/navbar';
+import { BottomNav } from '@/components/layout/bottom-nav';
+import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -34,11 +37,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body
-        className={`${inter.variable} font-sans antialiased bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen`}
+        className={`${inter.variable} font-sans antialiased bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen`}
       >
-        {/* TODO: Add Navbar for desktop */}
-        <main className="pb-20 md:pb-0">{children}</main>
-        {/* TODO: Add BottomNav for mobile */}
+        <ToastProvider>
+          <Navbar />
+          <main className="mx-auto max-w-6xl pb-20 md:pb-6">{children}</main>
+          <BottomNav />
+        </ToastProvider>
         <script
           dangerouslySetInnerHTML={{
             __html: `if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }`,
