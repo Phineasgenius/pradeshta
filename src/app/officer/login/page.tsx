@@ -10,7 +10,7 @@ export default function OfficerLoginPage() {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
 
-  const [departments, setDepartments] = useState<Department[]>([]);
+  const [departments, setDepartments] = useState<Array<{ id: string; name: string }>>([]);
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
   const [regType, setRegType] = useState<'passcode' | 'request'>('passcode');
 
@@ -34,7 +34,7 @@ export default function OfficerLoginPage() {
       .select('id, name')
       .then(({ data }) => {
         if (data) {
-          setDepartments(data as Department[]);
+          setDepartments(data as Array<{ id: string; name: string }>);
           if (data.length > 0) setSelectedDeptId(data[0].id);
         }
       });

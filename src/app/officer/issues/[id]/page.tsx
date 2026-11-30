@@ -35,7 +35,7 @@ export default async function OfficerIssueDetail({ params }: Props) {
 
   // Fetch departments to resolve names
   const { data: deptsData } = await admin.from('departments').select('id, name');
-  const deptMap = new Map((deptsData || []).map((d: Department) => [d.id, d.name]));
+  const deptMap = new Map((deptsData || []).map((d: any) => [d.id, d.name]));
 
   const primaryDept = deptMap.get(issue.department_id || '') || 'Unassigned';
   const secondaryDepts = (issue.secondary_department_ids || [])

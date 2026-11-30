@@ -67,7 +67,7 @@ export function ReportPreview({
 }: ReportPreviewProps) {
   const { t } = useTranslation();
   const L = useLabels();
-  const [departments, setDepartments] = useState<Department[]>([]);
+  const [departments, setDepartments] = useState<Array<{ id: string; name: string }>>([]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -75,7 +75,7 @@ export function ReportPreview({
       .from('departments')
       .select('id, name')
       .then(({ data }) => {
-        if (data) setDepartments(data as Department[]);
+        if (data) setDepartments(data as Array<{ id: string; name: string }>);
       });
   }, []);
 
