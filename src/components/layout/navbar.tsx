@@ -64,15 +64,23 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-[1050] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl backdrop-saturate-150 tracking-tight">
-      <div className="mx-auto flex h-[56px] max-w-6xl items-center justify-between px-4 sm:px-6 md:h-16">
-        {/* Left: Mobile Language + Logo */}
-        <div className="flex items-center gap-3">
+      <div className="relative mx-auto flex h-[56px] max-w-6xl items-center justify-between px-3 sm:px-6 md:h-16">
+        {/* Left: Mobile Language + Desktop Logo */}
+        <div className="flex items-center gap-2">
           <div className="md:hidden">
             <LanguageSwitcher />
           </div>
-          <Link href="/" className="flex items-center py-1" aria-label={t('app.name', 'Pradeshta')}>
+          <Link href="/" className="hidden md:flex items-center py-1" aria-label={t('app.name', 'Pradeshta')}>
             <img src="/logo.png" alt="Pradeshta" className="h-8 w-auto object-contain md:h-9 dark:hidden" />
             <img src="/logo-dark.png" alt="Pradeshta" className="hidden h-8 w-auto object-contain md:h-9 dark:block" />
+          </Link>
+        </div>
+
+        {/* Center on Mobile: Centered Logo */}
+        <div className="md:hidden absolute left-1/2 -translate-x-1/2 flex items-center pointer-events-auto">
+          <Link href="/" className="flex items-center py-1" aria-label={t('app.name', 'Pradeshta')}>
+            <img src="/logo.png" alt="Pradeshta" className="h-7 w-auto object-contain dark:hidden" />
+            <img src="/logo-dark.png" alt="Pradeshta" className="hidden h-7 w-auto object-contain dark:block" />
           </Link>
         </div>
 
@@ -121,7 +129,7 @@ export function Navbar() {
         </nav>
 
         {/* Right: Controls & Profile / Sign in */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <div className="hidden md:block">
             <LanguageSwitcher />
           </div>
@@ -129,21 +137,22 @@ export function Navbar() {
           {signedIn ? (
             <Link
               href="/profile"
-              className="hidden md:inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-800 px-4 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200"
+              className="inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 sm:px-4 sm:py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200"
             >
-              {t('nav.profile', 'Profile')}
+              <span className="hidden sm:inline">{t('nav.profile', 'Profile')}</span>
+              <span className="sm:hidden text-xs">👤</span>
             </Link>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <Link
                 href="/officer/login"
-                className="hidden sm:inline-flex items-center rounded-full border border-teal-600/30 dark:border-teal-500/30 bg-teal-50/50 dark:bg-teal-950/30 px-3 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100/60 dark:hover:bg-teal-900/50 transition"
+                className="hidden sm:inline-flex items-center rounded-full border border-teal-600/30 dark:border-teal-500/30 bg-teal-50/50 dark:bg-teal-950/30 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100/60 dark:hover:bg-teal-900/50 transition"
               >
-                Officer Portal
+                Officer
               </Link>
               <Link
                 href="/login"
-                className="hidden md:inline-flex items-center rounded-full bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 px-4 py-1.5 text-xs font-semibold text-white dark:text-zinc-950 shadow-sm transition-all duration-200"
+                className="inline-flex items-center rounded-full bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 px-3 py-1 sm:px-4 sm:py-1.5 text-xs font-semibold text-white dark:text-zinc-950 shadow-sm transition-all duration-200"
               >
                 {t('nav.signIn', 'Sign in')}
               </Link>

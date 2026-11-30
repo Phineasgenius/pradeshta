@@ -33,10 +33,10 @@ export function IssueCard({ issue }: IssueCardProps) {
           <img
             src={issue.photo_url}
             alt={L.category(issue.category)}
-            className="h-[88px] w-[88px] flex-shrink-0 rounded-xl object-cover bg-zinc-100 dark:bg-zinc-800"
+            className="h-20 w-20 sm:h-[88px] sm:w-[88px] flex-shrink-0 rounded-xl object-cover bg-zinc-100 dark:bg-zinc-800"
           />
         ) : (
-          <div className="h-[88px] w-[88px] flex-shrink-0 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 text-xs">
+          <div className="h-20 w-20 sm:h-[88px] sm:w-[88px] flex-shrink-0 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 text-xs">
             No photo
           </div>
         )}

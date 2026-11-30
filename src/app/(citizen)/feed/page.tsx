@@ -103,7 +103,7 @@ export default function FeedPage() {
               onClick={() => setSelectedStatus(f.value)}
               className={`rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
                 selectedStatus === f.value
-                  ? 'bg-cyan-600 text-white shadow-sm'
+                  ? 'bg-teal-600 text-white shadow-sm'
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
