@@ -3,7 +3,10 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { triggerSweep } from '@/lib/lazy/sweep';
-import type { IssueStatus } from '@/types';
+import { verifyResolution } from '@/lib/ai/vlm';
+import type { AIVerification, IssueStatus } from '@/types';
+
+export const maxDuration = 45;
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   reported: ['assigned'],
@@ -60,7 +63,7 @@ export async function POST(
 
   const { data: issue } = await admin
     .from('issues')
-    .select('status, department_id, reporter_id')
+    .select('status, department_id, reporter_id, photo_url, category, description')
     .eq('id', id)
     .single();
 
@@ -105,13 +108,32 @@ export async function POST(
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
-  await admin.from('status_history').insert({
+  // AI before/after comparison when the officer submits proof of repair
+  let aiVerification: AIVerification | null = null;
+  if (
+    afterPhotoUrl &&
+    issue.photo_url &&
+    !afterPhotoUrl.startsWith('data:') &&
+    !issue.photo_url.startsWith('data:') &&
+    (status === 'pending_verification' || status === 'resolved')
+  ) {
+    aiVerification = await verifyResolution(issue.photo_url, afterPhotoUrl, issue.category || 'other', issue.description || '');
+  }
+
+  const historyRow: Record<string, unknown> = {
     issue_id: id,
     status,
     note: note || null,
     after_photo_url: afterPhotoUrl || null,
     changed_by: effectiveUserId,
-  });
+    ai_verification: aiVerification,
+  };
+  const { error: histErr } = await admin.from('status_history').insert(historyRow);
+  if (histErr) {
+    // e.g. migration 0006 not applied yet: retry without the AI column
+    delete historyRow.ai_verification;
+    await admin.from('status_history').insert(historyRow);
+  }
 
   // If resolved, award points to the reporter
   if (status === 'resolved' && issue.reporter_id) {
@@ -136,5 +158,5 @@ export async function POST(
   }
 
   triggerSweep().catch(console.error);
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, ai_verification: aiVerification });
 }

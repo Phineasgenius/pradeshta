@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { callGemini, geminiKey } from '@/lib/ai/gemini';
+import { generate, aiConfigured } from '@/lib/ai/provider';
 
 export const maxDuration = 30;
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     await supabase.auth.getUser();
   } catch (_) {}
 
-  if (!geminiKey()) {
+  if (!aiConfigured()) {
     return NextResponse.json(
       { error: 'Speech-to-text API is not configured on server. Please use microphone on Chrome/Safari or type.' },
       { status: 503 }
@@ -44,15 +44,17 @@ export async function POST(request: Request) {
   const mime = audio.type && audio.type.startsWith('audio/') ? audio.type.split(';')[0] : 'audio/wav';
 
   try {
-    const text = await callGemini(
-      [
+    const result = await generate({
+      parts: [
         {
-          text: `Transcribe this short voice note, spoken by a citizen reporting a civic problem (road, water, power, garbage, street light, drainage). The speaker most likely uses ${langName}, but may mix in English words. Write the transcription in the script of the language actually spoken. Return ONLY the transcription text. If there is no intelligible speech, return an empty string.`,
+          text: `Transcribe this short voice note, spoken by a citizen reporting a civic problem (road, water, power, garbage, street light, drainage). The speaker most likely uses ${langName}, but may mix in English words. Write the transcription in the script of the language actually spoken. Return ONLY the transcription text, with no quotes or commentary. If there is no intelligible speech, return an empty string.`,
         },
-        { inlineData: { mimeType: mime, data } },
+        { audio: { mimeType: mime, data } },
       ],
-      { temperature: 0 }
-    );
+      timeoutMs: 24_000,
+      maxOutputTokens: 1024,
+    });
+    const text = result.text.replace(/^["']|["']$/g, '');
     return NextResponse.json({ text: text.trim() });
   } catch (err) {
     console.error('Transcribe failed:', err instanceof Error ? err.message : err);

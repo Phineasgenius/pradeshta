@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 import { compressImage } from '@/lib/image/compress';
 import { createClient } from '@/lib/supabase/client';
-import type { IssueStatus } from '@/types';
+import type { AIVerification, IssueStatus } from '@/types';
 
 const VALID_TRANSITIONS: Record<string, { label: string; status: IssueStatus; requirePhoto?: boolean }[]> = {
   reported: [{ label: 'Assign to My Queue', status: 'assigned' }],
@@ -93,6 +93,20 @@ export function OfficerStatusForm({ issueId, currentStatus }: OfficerStatusFormP
       });
 
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const v = data.ai_verification as AIVerification | null | undefined;
+        if (v) {
+          const pct = Math.round(v.confidence * 100);
+          const msg =
+            v.verdict === 'fixed'
+              ? `AI check: looks fixed (${pct}% confident)`
+              : v.verdict === 'partially_fixed'
+                ? `AI check: partially fixed. ${v.remaining_issues.join(', ')}`
+                : v.verdict === 'not_fixed'
+                  ? `AI check: problem still visible${v.same_location ? '' : ' / photo may be a different location'}`
+                  : 'AI check: could not judge the after-photo';
+          addToast(msg, v.verdict === 'fixed' ? 'success' : 'error');
+        }
         addToast(`Status updated to ${targetStatus.replace('_', ' ')}`, 'success');
         setNote('');
         setAfterPhotoUrl('');

@@ -5,6 +5,7 @@ import { IssueMap } from '@/components/map/issue-map';
 import { StatusTimeline } from '@/components/issues/status-timeline';
 import { VoteButtons } from '@/components/issues/vote-buttons';
 import { CitizenVerification } from '@/components/issues/citizen-verification';
+import { AIInsights } from '@/components/ai/ai-insights';
 import { useLabels } from '@/lib/i18n/labels';
 import { useTranslation } from '@/lib/i18n/context';
 import { STATUS_COLORS, getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
@@ -81,6 +82,8 @@ export function IssueDetailView({ issue, history, coords, userVote }: Props) {
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">{issue.description}</p>
           {issue.address && <p className="pt-1 text-xs text-zinc-500">📍 {issue.address}</p>}
         </section>
+
+        {issue.ai_analysis && <AIInsights analysis={issue.ai_analysis} model={issue.ai_model} />}
 
         <footer className="border-t border-zinc-100 pt-4 dark:border-zinc-800">
           <VoteButtons issueId={issue.id} upvotes={issue.upvotes} downvotes={issue.downvotes} userVote={userVote} />

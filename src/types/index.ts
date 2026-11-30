@@ -63,6 +63,9 @@ export interface Issue {
   notified_at: string | null;
   expected_timeframe?: string | null;
   secondary_department_ids?: string[] | null;
+  ai_analysis?: AIAnalysis | null;
+  ai_model?: string | null;
+  ai_confidence?: number | null;
 }
 
 // Row from the issues_ranked view
@@ -94,6 +97,7 @@ export interface StatusHistoryEntry {
   status: IssueStatus;
   note: string | null;
   after_photo_url: string | null;
+  ai_verification?: AIVerification | null;
   changed_by: string | null;
   created_at: string;
 }
@@ -125,6 +129,39 @@ export interface QuickSendResponse {
   severity: number;
   description: string;
   expected_timeframe?: string;
+  analysis?: AIAnalysis;
+  model?: string;
+}
+
+// Full AI triage result stored in issues.ai_analysis
+export interface AIAnalysis {
+  is_valid: boolean;
+  confidence: number;
+  rejection_reason: string;
+  category: string;
+  secondary_category: string | null;
+  severity: number;
+  title: string;
+  description: string;
+  hazards: string[];
+  affected: string[];
+  detected_objects: string[];
+  suggested_action: string;
+  expected_timeframe: string;
+  image_quality: string;
+  people_or_plates_visible: boolean;
+}
+
+// AI before/after check stored in status_history.ai_verification
+export interface AIVerification {
+  same_location: boolean;
+  resolved: boolean;
+  confidence: number;
+  verdict: 'fixed' | 'partially_fixed' | 'not_fixed' | 'unclear';
+  summary: string;
+  remaining_issues: string[];
+  model: string;
+  checked_at: string;
 }
 
 export interface OfflineDraft {

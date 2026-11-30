@@ -11,7 +11,7 @@ Citizens report civic issues (potholes, garbage, broken streetlights, etc.) with
 - **Maps:** Leaflet + react-leaflet (CARTO tiles, dark/light mode)
 - **PWA:** Manifest + Service Worker, Capacitor-friendly
 - **Email:** Resend
-- **AI:** Hosted VLM API (single-call image analysis)
+- **AI:** Google Gemini vision (current 3.x models, self-healing model discovery) with Vercel AI Gateway fallback
 
 ## Prerequisites
 
@@ -73,7 +73,7 @@ NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 NEXT_PUBLIC_API_BASE=
-VLM_API_KEY=your-vlm-api-key
+GEMINI_API_KEY=your-gemini-api-key
 RESEND_API_KEY=your-resend-api-key
 SPEECH_API_KEY=your-speech-api-key
 ```
@@ -242,3 +242,21 @@ All time-sensitive logic runs lazily at read time:
 ## License
 
 MIT
+
+
+## AI Detection & Analysis
+
+All AI runs server-side through `src/lib/ai/provider.ts`:
+
+1. **Gemini API** (`GEMINI_API_KEY`) tries current models in order. If every model is retired (HTTP 404), it calls ListModels and switches to the newest available Flash model automatically.
+2. **Vercel AI Gateway** fallback (no key needed on Vercel; set `AI_GATEWAY_API_KEY` elsewhere).
+
+| Feature | Where | What it does |
+|---|---|---|
+| Photo triage | `POST /api/quicksend` | Validates the photo is a real civic issue, detects category (+ co-responsible category), severity 1-5, title, description in the user's language, hazards, affected groups, objects seen, suggested fix, SLA timeframe, image quality and privacy flags |
+| Server re-analysis | `POST /api/issues` | Reports without a client analysis (offline sync, API) are analysed on save. The analysis is stored in `issues.ai_analysis`, and a second department is auto-notified when the AI detects one |
+| Repair verification | `POST /api/issues/[id]/status` | When an officer uploads an after-photo, the AI compares it with the original photo (same place? fixed / partially fixed / not fixed) and stores it in `status_history.ai_verification`, shown on the public timeline |
+| Voice notes | `POST /api/transcribe` | Multilingual speech-to-text for descriptions |
+| Health check | `GET /api/ai/health` | Shows which provider/model is answering (no secrets) |
+
+Database: run `supabase/migrations/0006_ai_analysis_and_security.sql` (adds AI columns and closes RLS holes).

@@ -76,16 +76,20 @@ export async function syncDrafts(): Promise<number> {
       }
 
       // QuickSend analysis if description is not yet populated
-      let category = 'road_damage';
+      let category = 'other';
       let severity = 3;
       let description = draft.description || 'Offline reported civic issue';
 
+      let aiAnalysis: unknown = null;
+      let aiModel: string | null = null;
       if (photoUrl) {
         try {
           const qRes = await fetch('/api/quicksend', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ photoUrl }),
+            body: JSON.stringify(
+              photoUrl.startsWith('data:') ? { image: photoUrl } : { image_url: photoUrl }
+            ),
           });
           if (qRes.ok) {
             const analysis = await qRes.json();
@@ -93,6 +97,10 @@ export async function syncDrafts(): Promise<number> {
             if (analysis.severity) severity = analysis.severity;
             if (!draft.description && analysis.description) {
               description = analysis.description;
+            }
+            if (!analysis.fallback) {
+              aiAnalysis = analysis.analysis ?? null;
+              aiModel = analysis.model ?? null;
             }
           }
         } catch (_) {}
@@ -106,7 +114,10 @@ export async function syncDrafts(): Promise<number> {
           category,
           severity,
           description,
-          photoUrl,
+          photo_url: photoUrl && !photoUrl.startsWith('data:') ? photoUrl : null,
+          photo_base64: photoUrl && photoUrl.startsWith('data:') ? photoUrl.split(',')[1] : null,
+          ai_analysis: aiAnalysis,
+          ai_model: aiModel,
           lat: draft.latitude,
           lng: draft.longitude,
         }),

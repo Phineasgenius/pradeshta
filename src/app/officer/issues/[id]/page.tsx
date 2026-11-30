@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { OfficerStatusForm } from '@/components/officer/officer-status-form';
 import { StatusTimeline } from '@/components/issues/status-timeline';
 import { IssueMap } from '@/components/map/issue-map';
+import { AIInsights } from '@/components/ai/ai-insights';
 import { Badge } from '@/components/ui/badge';
 import { parsePostGISPoint } from '@/lib/geo';
 import { getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
@@ -161,6 +162,8 @@ export default async function OfficerIssueDetail({ params }: Props) {
             </p>
           )}
         </div>
+
+        {issue.ai_analysis && <AIInsights analysis={issue.ai_analysis} model={issue.ai_model} />}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 text-xs text-zinc-500">
           <div>

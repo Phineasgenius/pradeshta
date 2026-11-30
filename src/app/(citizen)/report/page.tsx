@@ -10,7 +10,7 @@ import { CameraCapture } from '@/components/report/camera-capture';
 import { ReportPreview, type ReportDraft } from '@/components/report/report-preview';
 import { saveDraft } from '@/lib/offline/queue';
 import { useTranslation } from '@/lib/i18n/context';
-import type { LatLng, QuickSendResponse } from '@/types';
+import type { AIAnalysis, LatLng, QuickSendResponse } from '@/types';
 
 type Step = 'capture' | 'analyzing' | 'preview' | 'submitting' | 'done' | 'duplicate' | 'error';
 type Analysis = QuickSendResponse & { fallback?: boolean };
@@ -46,6 +46,8 @@ export default function ReportPage() {
   const [draft, setDraft] = useState<ReportDraft>(EMPTY_DRAFT);
   const [blocked, setBlocked] = useState(false);
   const [fallback, setFallback] = useState(false);
+  const [analysis, setAnalysis] = useState<AIAnalysis | null>(null);
+  const [aiModel, setAiModel] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [shotPos, setShotPos] = useState<LatLng | null>(null);
@@ -69,6 +71,8 @@ export default function ReportPage() {
     setDraft(EMPTY_DRAFT);
     setBlocked(false);
     setFallback(false);
+    setAnalysis(null);
+    setAiModel(null);
     setNotice(null);
     setErrorMsg('');
     setShotPos(null);
@@ -87,7 +91,7 @@ export default function ReportPage() {
     uploadedUrlRef.current = null;
     setPreviewUrl(URL.createObjectURL(file));
 
-    let analysis: Analysis | null = null;
+    let result: Analysis | null = null;
 
     if (navigator.onLine) {
       try {
@@ -104,23 +108,27 @@ export default function ReportPage() {
             language: locale || 'en',
           }),
         });
-        if (res.ok) analysis = (await res.json()) as Analysis;
+        if (res.ok) result = (await res.json()) as Analysis;
       } catch (err) {
         console.error('QuickSend failed:', err);
       }
     }
 
-    if (analysis && !analysis.fallback) {
+    if (result && !result.fallback) {
       setDraft({
-        category: analysis.category || 'other',
-        severity: analysis.severity || 3,
-        description: analysis.description || '',
-        expectedTimeframe: analysis.expected_timeframe || (analysis.severity >= 4 ? '24h' : '3d'),
+        category: result.category || 'other',
+        severity: result.severity || 3,
+        description: result.description || '',
+        expectedTimeframe: result.expected_timeframe || (result.severity >= 4 ? '24h' : '3d'),
       });
+      setAnalysis(result.analysis ?? null);
+      setAiModel(result.model ?? null);
       setFallback(false);
-      setBlocked(!analysis.is_valid && analysis.confidence >= BLOCK_CONFIDENCE);
+      setBlocked(!result.is_valid && result.confidence >= BLOCK_CONFIDENCE);
     } else {
       setDraft(EMPTY_DRAFT);
+      setAnalysis(null);
+      setAiModel(null);
       setFallback(true);
       setBlocked(false);
     }
@@ -205,6 +213,9 @@ export default function ReportPage() {
           description: draft.description,
           expected_timeframe: draft.expectedTimeframe || '3d',
           secondary_department_id: draft.secondaryDepartmentId || null,
+          ai_analysis: analysis,
+          ai_model: aiModel,
+          language: locale || 'en',
           force,
         }),
       });
@@ -277,6 +288,8 @@ export default function ReportPage() {
             notice={notice}
             blocked={blocked}
             fallback={fallback}
+            analysis={analysis}
+            aiModel={aiModel}
             submitting={step === 'submitting'}
             onSubmit={() => submit(false)}
             onRetake={reset}

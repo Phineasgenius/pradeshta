@@ -5,6 +5,9 @@ import { toPostGISPoint } from '@/lib/geo';
 import { isCategory } from '@/lib/categories';
 import { triggerSweep } from '@/lib/lazy/sweep';
 import { sendAssignmentEmail } from '@/lib/notifications/email';
+import { analyzeImage, sanitizeAnalysis } from '@/lib/ai/vlm';
+
+export const maxDuration = 45;
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -124,15 +127,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid location' }, { status: 400 });
   }
 
-  const category = isCategory(body.category) ? body.category : 'other';
-  const severity = clamp(Math.round(Number(body.severity)) || 3, 1, 5);
-  const description = String(body.description ?? '').trim().slice(0, 1000);
-  if (!description) {
-    return NextResponse.json({ error: 'Please add a description.' }, { status: 400 });
-  }
+  let category = isCategory(body.category) ? body.category : 'other';
+  let severity = clamp(Math.round(Number(body.severity)) || 3, 1, 5);
+  let description = String(body.description ?? '').trim().slice(0, 1000);
+  let aiAnalysis = sanitizeAnalysis(body.ai_analysis);
+  let aiModel = aiAnalysis && typeof body.ai_model === 'string' ? body.ai_model.slice(0, 80) : null;
 
   // ---- resilient photo handling ----
-  let photoUrl = String(body.photo_url || '').trim();
+  let photoUrl = String(body.photo_url || body.photoUrl || '').trim();
 
   // If client provided a base64 string, upload via admin client to bypass client RLS issues
   if (!photoUrl && body.photo_base64 && typeof body.photo_base64 === 'string') {
@@ -154,10 +156,28 @@ export async function POST(request: Request) {
     }
   }
 
+  // ---- server-side AI analysis (offline-synced or API reports without a client analysis) ----
+  if (!aiAnalysis && photoUrl && !photoUrl.startsWith('data:')) {
+    const result = await analyzeImage(photoUrl, 'image/jpeg', typeof body.language === 'string' ? body.language : 'en');
+    if (!result.fallback && result.analysis) {
+      aiAnalysis = result.analysis;
+      aiModel = result.model ?? null;
+      if (category === 'other' || body.auto_fill === true) {
+        category = result.analysis.category;
+        severity = result.analysis.severity;
+      }
+      if (!description || body.auto_fill === true) description = description || result.analysis.description;
+    }
+  }
+
+  if (!description) {
+    return NextResponse.json({ error: 'Please add a description.' }, { status: 400 });
+  }
+
   const force = body.force === true;
   const address = body.address ? String(body.address).slice(0, 200) : null;
   const expectedTimeframe = String(body.expected_timeframe || '3d');
-  const secondaryDepartmentId = body.secondary_department_id ? String(body.secondary_department_id) : null;
+  let secondaryDepartmentId = body.secondary_department_id ? String(body.secondary_department_id) : null;
 
   const point = toPostGISPoint(lat, lng);
 
@@ -251,6 +271,17 @@ export async function POST(request: Request) {
     if (found) primaryDeptId = found.id;
   }
 
+  // ---- 4b. AI-detected co-responsible department ----
+  if (!secondaryDepartmentId && aiAnalysis?.secondary_category) {
+    try {
+      const { data: secId } = await admin.rpc('route_to_department', {
+        p_category: aiAnalysis.secondary_category,
+        p_location: point,
+      });
+      if (secId && secId !== primaryDeptId) secondaryDepartmentId = String(secId);
+    } catch (_) {}
+  }
+
   // ---- 5. Insert the issue with resilient multi-tier fallbacks ----
   const basePayload: Record<string, unknown> = {
     category,
@@ -267,6 +298,9 @@ export async function POST(request: Request) {
     reporter_id: userId,
     department_id: primaryDeptId,
     expected_timeframe: expectedTimeframe,
+    ai_analysis: aiAnalysis,
+    ai_model: aiModel,
+    ai_confidence: aiAnalysis ? aiAnalysis.confidence : null,
   };
   if (secondaryDepartmentId && secondaryDepartmentId !== primaryDeptId) {
     fullPayload.secondary_department_ids = [secondaryDepartmentId];

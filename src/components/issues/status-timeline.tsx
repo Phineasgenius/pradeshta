@@ -4,6 +4,7 @@ import { useLabels } from '@/lib/i18n/labels';
 import { useTranslation } from '@/lib/i18n/context';
 import { STATUS_COLORS } from '@/lib/status';
 import type { StatusHistoryEntry } from '@/types';
+import { AIVerificationBadge } from '@/components/ai/ai-insights';
 
 interface StatusTimelineProps {
   history: StatusHistoryEntry[];
@@ -38,6 +39,7 @@ export function StatusTimeline({ history }: StatusTimelineProps) {
                 />
               </div>
             )}
+            {entry.ai_verification && <AIVerificationBadge verification={entry.ai_verification} />}
             <p className="mt-1 text-[11px] text-zinc-400">
               {new Date(entry.created_at).toLocaleString(locale)}
             </p>

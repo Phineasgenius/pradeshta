@@ -8,6 +8,8 @@ import { useLabels } from '@/lib/i18n/labels';
 import { VoiceInput } from '@/components/report/voice-input';
 import { SEVERITY_CONFIG, TIMEFRAME_LABELS } from '@/lib/status';
 import { createClient } from '@/lib/supabase/client';
+import { AIInsights } from '@/components/ai/ai-insights';
+import type { AIAnalysis } from '@/types';
 
 export interface ReportDraft {
   category: string;
@@ -25,6 +27,8 @@ interface ReportPreviewProps {
   notice?: string | null;
   blocked?: boolean;
   fallback?: boolean;
+  analysis?: AIAnalysis | null;
+  aiModel?: string | null;
   submitting?: boolean;
   onSubmit: () => void;
   onRetake: () => void;
@@ -61,6 +65,8 @@ export function ReportPreview({
   notice,
   blocked,
   fallback,
+  analysis,
+  aiModel,
   submitting,
   onSubmit,
   onRetake,
@@ -92,6 +98,12 @@ export function ReportPreview({
           {t('report.notCivic', "This doesn't look like a real civic issue photo. Please retake it at the location of the problem.")}
         </p>
       )}
+
+      {blocked && analysis?.rejection_reason && (
+        <p className="-mt-2 px-1 text-xs text-amber-700 dark:text-amber-300">{analysis.rejection_reason}</p>
+      )}
+
+      {analysis && !blocked && <AIInsights analysis={analysis} model={aiModel} compact />}
 
       {fallback && !blocked && (
         <p className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-3 text-xs text-zinc-600 dark:text-zinc-400">
