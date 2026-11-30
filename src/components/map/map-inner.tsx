@@ -1,30 +1,19 @@
 'use client';
 
-import { useState } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
-import { useTheme } from '@/hooks/useTheme';
-import type { LatLng } from '@/types';
+import type { IssueRanked, LatLng } from '@/types';
+import { MapMarker } from './map-marker';
 import 'leaflet/dist/leaflet.css';
 
-const CARTO_API_KEY = process.env.NEXT_PUBLIC_CARTO_API_KEY;
-
-const CARTO_TILES = {
-  light: `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png${CARTO_API_KEY ? `?api_key=${CARTO_API_KEY}` : ''}`,
-  dark: `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png${CARTO_API_KEY ? `?api_key=${CARTO_API_KEY}` : ''}`,
-};
-
-// Free OpenStreetMap tiles require no API key (styled dark via CSS in dark mode)
+// Free OpenStreetMap tiles, no API key. Dark mode is done with CSS (see globals.css).
 const OSM_TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-const CARTO_ATTRIBUTION =
-  '&copy; <a href="https://carto.com">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-
 const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 interface MapInnerProps {
   center?: LatLng;
   zoom?: number;
+  issues?: IssueRanked[];
   children?: React.ReactNode;
   className?: string;
 }
@@ -32,38 +21,23 @@ interface MapInnerProps {
 export default function MapInner({
   center,
   zoom = 13,
+  issues = [],
   children,
   className,
 }: MapInnerProps) {
-  const { theme } = useTheme();
-  const [cartoFailed, setCartoFailed] = useState(false);
-  const defaultCenter = center || { lat: 12.9716, lng: 77.5946 };
-
-  const useCarto = Boolean(CARTO_API_KEY) && !cartoFailed;
-  const tileUrl = useCarto ? CARTO_TILES[theme] : OSM_TILE;
-  const attribution = useCarto ? CARTO_ATTRIBUTION : OSM_ATTRIBUTION;
+  const c = center || { lat: 12.9716, lng: 77.5946 };
 
   return (
     <MapContainer
-      center={[defaultCenter.lat, defaultCenter.lng]}
+      center={[c.lat, c.lng]}
       zoom={zoom}
-      className={`h-full w-full rounded-2xl ${!useCarto ? 'osm-dark-tiles' : ''} ${className || ''}`}
+      className={`h-full w-full rounded-2xl osm-dark-tiles ${className || ''}`}
       zoomControl={false}
     >
-      <TileLayer
-        key={useCarto ? `carto-${theme}` : 'osm'}
-        url={tileUrl}
-        attribution={attribution}
-        eventHandlers={
-          useCarto
-            ? {
-                tileerror: () => {
-                  setCartoFailed(true);
-                },
-              }
-            : undefined
-        }
-      />
+      <TileLayer url={OSM_TILE} attribution={OSM_ATTRIBUTION} />
+      {issues.map((issue) => (
+        <MapMarker key={issue.id} issue={issue} />
+      ))}
       {children}
     </MapContainer>
   );

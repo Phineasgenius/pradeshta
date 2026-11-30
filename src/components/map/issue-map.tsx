@@ -1,11 +1,12 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { LatLng } from '@/types';
+import type { IssueRanked, LatLng } from '@/types';
 
 interface IssueMapProps {
   center?: LatLng;
   zoom?: number;
+  issues?: IssueRanked[];
   children?: React.ReactNode;
   className?: string;
 }
@@ -13,7 +14,7 @@ interface IssueMapProps {
 const MapInner = dynamic(() => import('./map-inner'), {
   ssr: false,
   loading: () => (
-    <div className="h-full w-full animate-pulse bg-gray-200 dark:bg-gray-800 rounded-xl" />
+    <div className="h-full w-full animate-pulse bg-zinc-200 dark:bg-zinc-800 rounded-xl" />
   ),
 });
 

@@ -45,7 +45,7 @@ export interface Issue {
   severity: number;
   description: string;
   photo_url: string | null;
-  location: unknown; // PostGIS geography
+  location: unknown; // PostGIS geography (hex string over the API, use lat/lng from issues_ranked)
   address: string | null;
   status: IssueStatus;
   upvotes: number;
@@ -60,10 +60,13 @@ export interface Issue {
   notified_at: string | null;
 }
 
+// Row from the issues_ranked view
 export interface IssueRanked extends Issue {
   priority_score: number;
   is_overdue: boolean;
   verification_expired: boolean;
+  lat: number;
+  lng: number;
 }
 
 export interface Vote {
