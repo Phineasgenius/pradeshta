@@ -4,73 +4,105 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n/context';
 
+const navIconPaths: Record<string, string> = {
+  home: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
+  feed: 'M4 6h16M4 12h16M4 18h10',
+  reports: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
+  profile: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+};
+
+interface NavItemProps {
+  href: string;
+  label: string;
+  icon: string;
+  active: boolean;
+}
+
+function NavItem({ href, label, icon, active }: NavItemProps) {
+  return (
+    <Link
+      href={href}
+      className={`group flex flex-1 flex-col items-center justify-center gap-0.5 py-2 transition-all duration-200 ${
+        active
+          ? 'text-teal-600 dark:text-teal-400'
+          : 'text-zinc-400 dark:text-zinc-500 active:text-zinc-600 dark:active:text-zinc-300'
+      }`}
+    >
+      <span
+        className={`flex h-8 w-8 items-center justify-center rounded-xl transition-all duration-200 ${
+          active
+            ? 'bg-teal-50 dark:bg-teal-950/50 scale-105'
+            : 'group-active:bg-zinc-100 dark:group-active:bg-zinc-800'
+        }`}
+      >
+        <svg className="h-[22px] w-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active ? 2 : 1.6}>
+          <path strokeLinecap="round" strokeLinejoin="round" d={icon} />
+        </svg>
+      </span>
+      <span className={`text-[10px] leading-tight ${active ? 'font-semibold' : 'font-medium'}`}>
+        {label}
+      </span>
+    </Link>
+  );
+}
+
 export function BottomNav() {
   const pathname = usePathname();
   const { t } = useTranslation();
 
+  const items = [
+    { href: '/', label: t('nav.home', 'Home'), icon: navIconPaths.home },
+    { href: '/feed', label: t('nav.feed', 'Feed'), icon: navIconPaths.feed },
+    { href: '/my-reports', label: t('nav.myReports', 'Reports'), icon: navIconPaths.reports },
+    { href: '/profile', label: t('nav.profile', 'Profile'), icon: navIconPaths.profile },
+  ];
+
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-[1050] md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
-      <div className="flex items-center justify-around h-16 px-2">
-        <Link
-          href="/"
-          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
-            pathname === '/' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
-          }`}
-        >
-          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
-          <span>{t('nav.home', 'Home')}</span>
-        </Link>
-
-        <Link
-          href="/feed"
-          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
-            pathname === '/feed' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
-          }`}
-        >
-          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
-          </svg>
-          <span>{t('nav.feed', 'Feed')}</span>
-        </Link>
-
+    <nav className="fixed bottom-0 left-0 right-0 z-[1050] md:hidden">
+      {/* Floating Report FAB */}
+      <div className="absolute left-1/2 -translate-x-1/2 -top-7 z-10">
         <Link
           href="/report"
-          className="flex flex-col items-center -mt-5"
+          className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-600 dark:bg-teal-500 text-white dark:text-zinc-950 shadow-lg shadow-teal-600/30 dark:shadow-teal-500/20 ring-4 ring-white dark:ring-zinc-950 active:scale-95 transition-all duration-200"
           aria-label={t('report.title', 'Report an Issue')}
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-md ring-4 ring-white dark:ring-zinc-950 transition">
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-          </span>
-          <span className="mt-1 text-[11px] font-medium text-zinc-900 dark:text-zinc-50">{t('nav.report', 'Report')}</span>
-        </Link>
-
-        <Link
-          href="/my-reports"
-          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
-            pathname === '/my-reports' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
-          }`}
-        >
-          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          <span>{t('nav.myReports', 'Reports')}</span>
         </Link>
+        <span className="block text-center text-[10px] font-semibold text-teal-600 dark:text-teal-400 mt-0.5">
+          {t('nav.report', 'Report')}
+        </span>
+      </div>
 
-        <Link
-          href="/profile"
-          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
-            pathname === '/profile' ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-400 dark:text-zinc-500'
-          }`}
-        >
-          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-          <span>{t('nav.profile', 'Profile')}</span>
-        </Link>
+      {/* Bar */}
+      <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl backdrop-saturate-150 pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto flex h-[60px] max-w-md items-stretch">
+          {/* Left group */}
+          {items.slice(0, 2).map((item) => (
+            <NavItem
+              key={item.href}
+              href={item.href}
+              label={item.label}
+              icon={item.icon}
+              active={pathname === item.href}
+            />
+          ))}
+
+          {/* Center spacer for FAB */}
+          <div className="flex-1" />
+
+          {/* Right group */}
+          {items.slice(2).map((item) => (
+            <NavItem
+              key={item.href}
+              href={item.href}
+              label={item.label}
+              icon={item.icon}
+              active={pathname === item.href}
+            />
+          ))}
+        </div>
       </div>
     </nav>
   );

@@ -1,24 +1,30 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { IssueMap } from '@/components/map/issue-map';
 import { Badge } from '@/components/ui/badge';
+import { getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
 import type { IssueRanked } from '@/types';
+
+export const dynamic = 'force-dynamic';
 
 export default async function OfficerDashboard() {
   const supabase = await createClient();
+  const admin = createAdminClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: profile } = await supabase
+  const { data: profile } = await admin
     .from('profiles')
-    .select('role, department_id, name')
+    .select('role, department_id, name, designation, badge_id')
     .eq('id', user?.id || '')
     .single();
 
   let departmentName = 'All Municipal Departments';
   if (profile?.department_id) {
-    const { data: dept } = await supabase
+    const { data: dept } = await admin
       .from('departments')
       .select('name')
       .eq('id', profile.department_id)
@@ -26,14 +32,23 @@ export default async function OfficerDashboard() {
     if (dept?.name) departmentName = dept.name;
   }
 
-  // Query issues
-  let query = supabase.from('issues_ranked').select('*');
-  if (profile?.department_id && profile.role !== 'admin') {
-    query = query.eq('department_id', profile.department_id);
-  }
+  // Query issues (include both primary and secondary assignments)
+  const { data: issuesData } = await admin
+    .from('issues_ranked')
+    .select('*')
+    .order('priority_score', { ascending: false });
 
-  const { data: issuesData } = await query.order('priority_score', { ascending: false });
-  const issues = (issuesData || []) as IssueRanked[];
+  let allIssues = (issuesData || []) as IssueRanked[];
+
+  // Filter for this officer's department unless admin
+  let issues = allIssues;
+  if (profile?.department_id && profile.role !== 'admin') {
+    issues = allIssues.filter(
+      (i) =>
+        i.department_id === profile.department_id ||
+        (i.secondary_department_ids && i.secondary_department_ids.includes(profile.department_id))
+    );
+  }
 
   // Stats
   const openIssues = issues.filter((i) => ['reported', 'assigned'].includes(i.status));
@@ -47,48 +62,61 @@ export default async function OfficerDashboard() {
   );
 
   return (
-    <div className="p-4 space-y-6 max-w-5xl mx-auto">
+    <div className="p-4 space-y-6 max-w-5xl mx-auto w-full">
       {/* Officer Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xl">👮‍♂️</span>
-            <h1 className="text-xl font-bold tracking-tight">Officer Dashboard</h1>
+            <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              Officer Dashboard
+            </h1>
           </div>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
             Department: <strong className="text-zinc-800 dark:text-zinc-200">{departmentName}</strong>
           </p>
         </div>
-        <div className="text-xs text-zinc-400">
-          Logged in as <strong>{profile?.name || user?.email || 'Officer'}</strong> ({profile?.role})
+        <div className="text-xs text-zinc-500 flex items-center gap-3">
+          <span>
+            Officer: <strong>{profile?.name || user?.email || 'Officer'}</strong>
+            {profile?.designation ? ` (${profile.designation})` : ''}
+          </span>
+          {profile?.role === 'admin' && (
+            <Link
+              href="/admin"
+              className="rounded-full bg-teal-600 text-white px-3 py-1 text-xs font-semibold hover:bg-teal-700 shadow-sm"
+            >
+              Admin Operations →
+            </Link>
+          )}
         </div>
       </div>
 
       {/* KPI Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-4 text-center shadow-sm">
-          <p className="text-3xl font-extrabold text-cyan-600">{openIssues.length}</p>
-          <p className="text-xs font-medium text-zinc-500 mt-1">Open Issues</p>
+          <p className="text-3xl font-extrabold text-teal-600 dark:text-teal-400">{openIssues.length}</p>
+          <p className="text-xs font-semibold text-zinc-500 mt-1">Open Queue</p>
         </div>
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-4 text-center shadow-sm">
           <p className="text-3xl font-extrabold text-red-500">{overdueIssues.length}</p>
-          <p className="text-xs font-medium text-zinc-500 mt-1">SLA Overdue</p>
+          <p className="text-xs font-semibold text-zinc-500 mt-1">SLA Overdue</p>
         </div>
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-4 text-center shadow-sm">
           <p className="text-3xl font-extrabold text-amber-500">{inProgressIssues.length}</p>
-          <p className="text-xs font-medium text-zinc-500 mt-1">In Progress</p>
+          <p className="text-xs font-semibold text-zinc-500 mt-1">In Progress</p>
         </div>
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-4 text-center shadow-sm">
-          <p className="text-3xl font-extrabold text-green-600">{resolvedToday.length}</p>
-          <p className="text-xs font-medium text-zinc-500 mt-1">Resolved Today</p>
+          <p className="text-3xl font-extrabold text-emerald-600">{resolvedToday.length}</p>
+          <p className="text-xs font-semibold text-zinc-500 mt-1">Resolved Today</p>
         </div>
       </div>
 
       {/* Department Map View */}
       {issues.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
-            Assigned Issues Map
+          <h2 className="text-sm font-bold tracking-tight text-zinc-800 dark:text-zinc-200">
+            Assigned Geographic Work Area
           </h2>
           <div className="h-64 rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-sm">
             <IssueMap issues={issues} />
@@ -99,75 +127,114 @@ export default async function OfficerDashboard() {
       {/* Assigned Issues Queue */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-            Assigned Work Queue ({issues.length})
+          <h2 className="text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+            Work Tickets ({issues.length})
           </h2>
         </div>
 
         {issues.length > 0 ? (
           <div className="space-y-2.5">
-            {issues.map((issue) => (
-              <div
-                key={issue.id}
-                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-3.5 hover:border-cyan-500/50 transition shadow-sm"
-              >
-                <div className="flex gap-3 min-w-0">
-                  {issue.photo_url && (
-                    <img
-                      src={issue.photo_url}
-                      alt={issue.category || 'Issue'}
-                      className="h-16 w-16 rounded-lg object-cover flex-shrink-0"
-                    />
-                  )}
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-semibold capitalize">
-                        {issue.category?.replace('_', ' ')}
-                      </span>
-                      <Badge
-                        variant={
-                          issue.status === 'resolved'
-                            ? 'success'
-                            : issue.status === 'reopened'
-                              ? 'danger'
-                              : issue.status === 'in_progress' || issue.status === 'pending_verification'
-                                ? 'warning'
-                                : 'info'
-                        }
-                      >
-                        {issue.status.replace('_', ' ')}
-                      </Badge>
-                      {issue.is_overdue && issue.status !== 'resolved' && (
-                        <span className="text-[10px] bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400 font-bold px-2 py-0.5 rounded-full">
-                          OVERDUE
+            {issues.map((issue) => {
+              const sev = getSeverityStyle(issue.severity);
+              const timeframe = issue.expected_timeframe ? TIMEFRAME_LABELS[issue.expected_timeframe] : null;
+              const isSecondary =
+                profile?.department_id &&
+                issue.department_id !== profile.department_id &&
+                issue.secondary_department_ids?.includes(profile.department_id);
+
+              return (
+                <div
+                  key={issue.id}
+                  className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 rounded-2xl border ${sev.borderColor} bg-white dark:bg-zinc-900/60 p-3.5 transition-all duration-150 hover:shadow-md relative overflow-hidden`}
+                >
+                  {/* Left severity accent */}
+                  <div className="absolute left-0 top-0 bottom-0 w-1.5" style={{ backgroundColor: sev.color }} />
+
+                  <div className="flex gap-3 min-w-0 pl-1.5">
+                    {issue.photo_url ? (
+                      <img
+                        src={issue.photo_url}
+                        alt={issue.category || 'Issue'}
+                        className="h-16 w-16 rounded-xl object-cover flex-shrink-0 bg-zinc-100 dark:bg-zinc-800"
+                      />
+                    ) : (
+                      <div className="h-16 w-16 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-[10px] text-zinc-400">
+                        No photo
+                      </div>
+                    )}
+
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold capitalize text-zinc-900 dark:text-zinc-100">
+                          {issue.category?.replace('_', ' ')}
                         </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-1">
-                      {issue.description}
-                    </p>
-                    <div className="flex items-center gap-3 text-[11px] text-zinc-400">
-                      <span>Priority: <strong>{issue.priority_score}</strong></span>
-                      <span>Votes: {issue.upvotes - issue.downvotes}</span>
-                      <span>{new Date(issue.created_at).toLocaleDateString()}</span>
+
+                        {/* Severity Badge */}
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${sev.bgColor} ${sev.textColor}`}>
+                          Sev {issue.severity}: {sev.label}
+                        </span>
+
+                        {/* Status Badge */}
+                        <Badge
+                          variant={
+                            issue.status === 'resolved'
+                              ? 'success'
+                              : issue.status === 'reopened'
+                                ? 'danger'
+                                : issue.status === 'in_progress' || issue.status === 'pending_verification'
+                                  ? 'warning'
+                                  : 'info'
+                          }
+                        >
+                          {issue.status.replace('_', ' ')}
+                        </Badge>
+
+                        {/* Co-Responsible Agency Flag */}
+                        {isSecondary && (
+                          <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
+                            🤝 Co-Responsible Agency
+                          </span>
+                        )}
+
+                        {issue.is_overdue && issue.status !== 'resolved' && (
+                          <span className="text-[10px] bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400 font-bold px-2 py-0.5 rounded-full">
+                            OVERDUE
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-1">
+                        {issue.description}
+                      </p>
+
+                      <div className="flex items-center gap-3 text-[11px] text-zinc-400 flex-wrap">
+                        <span>Priority: <strong>{issue.priority_score}</strong></span>
+                        <span>Votes: {issue.upvotes - issue.downvotes}</span>
+                        {timeframe && (
+                          <span className="text-teal-700 dark:text-teal-400 font-semibold">
+                            Citizen Expects: {timeframe.badge}
+                          </span>
+                        )}
+                        <span>{new Date(issue.created_at).toLocaleDateString()}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2">
-                  <Link
-                    href={`/officer/issues/${issue.id}`}
-                    className="inline-flex items-center justify-center rounded-lg bg-cyan-600 hover:bg-cyan-700 px-3.5 py-1.5 text-xs font-semibold text-white transition shadow-sm"
-                  >
-                    Manage Ticket →
-                  </Link>
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 flex-shrink-0">
+                    <Link
+                      href={`/officer/issues/${issue.id}`}
+                      className="inline-flex items-center justify-center rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 text-xs font-semibold shadow-sm transition"
+                    >
+                      Manage Ticket →
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-12 text-center">
-            <p className="text-sm text-zinc-500">No issues currently in queue.</p>
+            <p className="text-xs text-zinc-500">No issues currently in your department work queue.</p>
           </div>
         )}
       </div>

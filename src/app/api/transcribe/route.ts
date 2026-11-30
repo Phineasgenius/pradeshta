@@ -14,15 +14,17 @@ const LANGUAGE_NAMES: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
-  // Signed-in users only (guests count), so the AI quota can't be abused anonymously
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  // Try to get user, but allow guest reporting without hard block
+  try {
+    const supabase = await createClient();
+    await supabase.auth.getUser();
+  } catch (_) {}
 
   if (!geminiKey()) {
-    return NextResponse.json({ error: 'Speech-to-text is not configured' }, { status: 503 });
+    return NextResponse.json(
+      { error: 'Speech-to-text API is not configured on server. Please use microphone on Chrome/Safari or type.' },
+      { status: 503 }
+    );
   }
 
   let audio: File | null = null;
@@ -32,7 +34,7 @@ export async function POST(request: Request) {
     audio = form.get('audio') as File | null;
     language = String(form.get('language') || 'en');
   } catch {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid audio upload' }, { status: 400 });
   }
   if (!audio) return NextResponse.json({ error: 'Audio file required' }, { status: 400 });
   if (audio.size > MAX_BYTES) return NextResponse.json({ error: 'Recording too long' }, { status: 413 });
@@ -54,6 +56,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ text: text.trim() });
   } catch (err) {
     console.error('Transcribe failed:', err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: 'Transcription failed' }, { status: 502 });
+    return NextResponse.json({ error: 'Transcription failed. Please speak clearly or type.' }, { status: 502 });
   }
 }

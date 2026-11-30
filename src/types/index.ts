@@ -18,6 +18,9 @@ export interface Profile {
   points: number;
   language: string;
   department_id: string | null;
+  approval_status?: 'pending' | 'approved' | 'rejected';
+  badge_id?: string | null;
+  designation?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -58,6 +61,8 @@ export interface Issue {
   verify_deadline: string | null;
   reopened_count: number;
   notified_at: string | null;
+  expected_timeframe?: string | null;
+  secondary_department_ids?: string[] | null;
 }
 
 // Row from the issues_ranked view

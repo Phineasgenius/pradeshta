@@ -15,17 +15,45 @@ export function Navbar() {
   const { t } = useTranslation();
   const [supabase] = useState(() => createClient());
   const [user, setUser] = useState<User | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user;
+      setUser(u);
+      if (u && !u.is_anonymous) {
+        supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', u.id)
+          .single()
+          .then(({ data: prof }) => {
+            if (prof?.role) setUserRole(prof.role);
+          });
+      }
+    });
+
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setUser(session?.user ?? null);
+      const u = session?.user ?? null;
+      setUser(u);
+      if (u && !u.is_anonymous) {
+        supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', u.id)
+          .single()
+          .then(({ data: prof }) => {
+            if (prof?.role) setUserRole(prof.role);
+          });
+      } else {
+        setUserRole(null);
+      }
       router.refresh();
     });
     return () => sub.subscription.unsubscribe();
   }, [supabase, router]);
 
-  const signedIn = !!user && !user.is_anonymous; // guests still see "Sign in"
+  const signedIn = !!user && !user.is_anonymous;
 
   const navLinks = [
     { href: '/', label: t('nav.map', 'Map') },
@@ -35,38 +63,69 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-[1050] border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
-      {/* Phone: language | centred logo | theme. Desktop: logo | links | controls. */}
-      <div className="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 md:flex md:h-16 md:justify-between">
-        <div className="flex items-center justify-start md:hidden">
-          <LanguageSwitcher />
+    <header className="sticky top-0 z-[1050] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl backdrop-saturate-150 tracking-tight">
+      <div className="mx-auto flex h-[56px] max-w-6xl items-center justify-between px-4 sm:px-6 md:h-16">
+        {/* Left: Mobile Language + Logo */}
+        <div className="flex items-center gap-3">
+          <div className="md:hidden">
+            <LanguageSwitcher />
+          </div>
+          <Link href="/" className="flex items-center py-1" aria-label={t('app.name', 'Pradeshta')}>
+            <img src="/logo.png" alt="Pradeshta" className="h-8 w-auto object-contain md:h-9 dark:hidden" />
+            <img src="/logo-dark.png" alt="Pradeshta" className="hidden h-8 w-auto object-contain md:h-9 dark:block" />
+          </Link>
         </div>
 
-        <Link href="/" className="flex items-center justify-self-center py-1" aria-label={t('app.name', 'Pradeshta')}>
-          <img src="/logo.png" alt="Pradeshta" className="h-8 w-auto object-contain md:h-10 dark:hidden" />
-          <img src="/logo-dark.png" alt="Pradeshta" className="hidden h-8 w-auto object-contain md:h-10 dark:block" />
-        </Link>
-
-        <nav className="hidden md:flex items-center gap-1">
+        {/* Center: Desktop navigation links */}
+        <nav className="hidden md:flex items-center gap-1.5">
           {navLinks.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                className={`relative rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 ${
                   active
-                    ? 'text-zinc-900 dark:text-zinc-50 bg-zinc-100 dark:bg-zinc-800'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    ? 'text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 ring-1 ring-teal-500/20'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60'
                 }`}
               >
                 {link.label}
               </Link>
             );
           })}
+
+          {/* Quick link to officer dashboard if officer or admin */}
+          {signedIn && (userRole === 'officer' || userRole === 'dept_admin' || userRole === 'admin') && (
+            <Link
+              href="/officer"
+              className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
+                pathname.startsWith('/officer')
+                  ? 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 ring-1 ring-purple-500/20'
+                  : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30'
+              }`}
+            >
+              👮‍♂️ Officer Queue
+            </Link>
+          )}
+
+          {/* Quick link to admin operations if admin */}
+          {signedIn && userRole === 'admin' && (
+            <Link
+              href="/admin"
+              className={`relative rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
+                pathname.startsWith('/admin')
+                  ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-500/20'
+                  : 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+              }`}
+            >
+              🏛️ Admin Portal
+            </Link>
+          )}
         </nav>
 
-        <div className="flex items-center justify-end gap-2">
+        {/* Right: Controls & Profile / Sign in */}
+        <div className="flex items-center gap-2">
           <div className="hidden md:block">
             <LanguageSwitcher />
           </div>
@@ -74,17 +133,25 @@ export function Navbar() {
           {signedIn ? (
             <Link
               href="/profile"
-              className="hidden md:inline-flex items-center rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+              className="hidden md:inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-800 px-4 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200"
             >
               {t('nav.profile', 'Profile')}
             </Link>
           ) : (
-            <Link
-              href="/login"
-              className="hidden md:inline-flex items-center rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3.5 py-1.5 text-sm font-medium text-white dark:text-zinc-900 hover:opacity-90 transition"
-            >
-              {t('nav.signIn', 'Sign in')}
-            </Link>
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/officer/login"
+                className="hidden sm:inline-flex items-center rounded-full border border-teal-600/30 dark:border-teal-500/30 bg-teal-50/50 dark:bg-teal-950/30 px-3 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100/60 dark:hover:bg-teal-900/50 transition"
+              >
+                Officer Portal
+              </Link>
+              <Link
+                href="/login"
+                className="hidden md:inline-flex items-center rounded-full bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 px-4 py-1.5 text-xs font-semibold text-white dark:text-zinc-950 shadow-sm transition-all duration-200"
+              >
+                {t('nav.signIn', 'Sign in')}
+              </Link>
+            </div>
           )}
         </div>
       </div>

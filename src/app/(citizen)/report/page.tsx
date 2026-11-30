@@ -18,7 +18,13 @@ type Analysis = QuickSendResponse & { fallback?: boolean };
 // Only block a photo when the AI is very sure it is not a real civic issue
 const BLOCK_CONFIDENCE = 0.85;
 
-const EMPTY_DRAFT: ReportDraft = { category: 'other', severity: 3, description: '' };
+const EMPTY_DRAFT: ReportDraft = {
+  category: 'other',
+  severity: 3,
+  description: '',
+  expectedTimeframe: '3d',
+  secondaryDepartmentId: undefined,
+};
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -84,12 +90,10 @@ export default function ReportPage() {
     let analysis: Analysis | null = null;
 
     if (navigator.onLine) {
-      const user = await ensureUser(supabase);
-      if (!user) {
-        setErrorMsg('Please sign in (or enable guest sign-in) to report an issue.');
-        setStep('error');
-        return;
-      }
+      try {
+        await ensureUser(supabase);
+      } catch (_) {}
+
       try {
         const res = await fetch('/api/quicksend', {
           method: 'POST',
@@ -111,6 +115,7 @@ export default function ReportPage() {
         category: analysis.category || 'other',
         severity: analysis.severity || 3,
         description: analysis.description || '',
+        expectedTimeframe: '3d',
       });
       setFallback(false);
       setBlocked(!analysis.is_valid && analysis.confidence >= BLOCK_CONFIDENCE);
@@ -157,36 +162,53 @@ export default function ReportPage() {
     setNotice(null);
 
     try {
-      const user = await ensureUser(supabase);
-      if (!user) {
-        setErrorMsg('Please sign in (or enable guest sign-in) to report an issue.');
-        setStep('error');
-        return;
+      let user = null;
+      try {
+        user = await ensureUser(supabase);
+      } catch (_) {}
+
+      // Try client storage upload first
+      let photoUrl = uploadedUrlRef.current;
+      let photoBase64: string | null = null;
+
+      if (!photoUrl && user) {
+        try {
+          const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+          const { error: uploadError } = await supabase.storage
+            .from('issue-photos')
+            .upload(path, file, { contentType: 'image/jpeg', upsert: false });
+
+          if (!uploadError) {
+            photoUrl = supabase.storage.from('issue-photos').getPublicUrl(path).data.publicUrl;
+            uploadedUrlRef.current = photoUrl;
+          }
+        } catch (uploadErr) {
+          console.warn('Client storage upload failed, will fallback to server payload:', uploadErr);
+        }
       }
 
-      // Upload straight to Storage (keeps big files out of the API route)
-      if (!uploadedUrlRef.current) {
-        const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-        const { error: uploadError } = await supabase.storage
-          .from('issue-photos')
-          .upload(path, file, { contentType: 'image/jpeg', upsert: false });
-        if (uploadError) throw new Error(`Photo upload failed: ${uploadError.message}`);
-        uploadedUrlRef.current = supabase.storage.from('issue-photos').getPublicUrl(path).data.publicUrl;
+      // If client upload was bypassed or failed, encode base64 for resilient server handling
+      if (!photoUrl) {
+        photoBase64 = await fileToBase64(file);
       }
 
       const res = await fetch('/api/issues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          photo_url: uploadedUrlRef.current,
+          photo_url: photoUrl,
+          photo_base64: photoBase64,
           lat: pos.lat,
           lng: pos.lng,
           category: draft.category,
           severity: draft.severity,
           description: draft.description,
+          expected_timeframe: draft.expectedTimeframe || '3d',
+          secondary_department_id: draft.secondaryDepartmentId || null,
           force,
         }),
       });
+
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
@@ -203,132 +225,148 @@ export default function ReportPage() {
         setStep('done');
       }
     } catch (err) {
-      console.error(err);
+      console.error('Report submission error:', err);
       setNotice(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       setStep('preview');
     }
   };
 
   return (
-    <div className="mx-auto max-w-md p-4 space-y-4">
-      <h1 className="text-xl font-bold">{t('report.title', 'Report an Issue')}</h1>
-
-      {step === 'capture' && (
-        <div className="space-y-3">
-          <CameraCapture key={cameraKey} onCapture={onCapture} />
-          <p className="text-xs text-zinc-500 text-center">
-            {geoLoading
-              ? t('report.gettingLocation', '📍 Getting your location…')
-              : position
-                ? `📍 ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}`
-                : t('report.locationUnavailable', '⚠️ Location unavailable. Allow location access to report.')}
+    <div className="flex-1 flex flex-col justify-center items-center w-full px-4 py-6">
+      <div className="w-full max-w-md mx-auto space-y-4">
+        <div className="text-center md:text-left">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+            {t('report.title', 'Report an Issue')}
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Help municipal departments fix community problems quickly
           </p>
         </div>
-      )}
 
-      {step === 'analyzing' && (
-        <div className="text-center py-12">
-          <div className="animate-spin h-8 w-8 border-4 border-cyan-600 border-t-transparent rounded-full mx-auto" />
-          <p className="mt-4 text-zinc-500">{t('report.analyzing', 'Analyzing your photo…')}</p>
-        </div>
-      )}
+        {step === 'capture' && (
+          <div className="space-y-3">
+            <CameraCapture key={cameraKey} onCapture={onCapture} />
+            <p className="text-xs text-zinc-500 text-center">
+              {geoLoading
+                ? t('report.gettingLocation', '📍 Getting your location…')
+                : position
+                  ? `📍 ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}`
+                  : t('report.locationUnavailable', '⚠️ Location unavailable. Allow location access to report.')}
+            </p>
+          </div>
+        )}
 
-      {(step === 'preview' || step === 'submitting') && previewUrl && (
-        <ReportPreview
-          photoUrl={previewUrl}
-          position={shotPos ?? position}
-          draft={draft}
-          onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))}
-          notice={notice}
-          blocked={blocked}
-          fallback={fallback}
-          submitting={step === 'submitting'}
-          onSubmit={() => submit(false)}
-          onRetake={reset}
-        />
-      )}
+        {step === 'analyzing' && (
+          <div className="text-center py-16 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 shadow-sm">
+            <div className="animate-spin h-10 w-10 border-4 border-teal-600 border-t-transparent rounded-full mx-auto" />
+            <p className="mt-4 font-semibold text-sm text-zinc-800 dark:text-zinc-200">
+              {t('report.analyzing', 'Analyzing your photo…')}
+            </p>
+            <p className="text-xs text-zinc-500 mt-1">
+              Identifying category, hazard level, and jurisdiction
+            </p>
+          </div>
+        )}
 
-      {step === 'duplicate' && (
-        <div className="space-y-4 text-center py-8">
-          <p className="text-4xl">📍</p>
-          <p className="font-medium">{t('report.duplicateTitle', 'This looks already reported nearby')}</p>
-          <p className="text-sm text-zinc-500">
-            {t('report.duplicateHint', 'Upvote the existing report so it gets attention faster.')}
-          </p>
-          <div className="flex flex-col gap-2">
-            {resultId && (
-              <Link
-                href={`/issues/${resultId}`}
-                className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium"
+        {(step === 'preview' || step === 'submitting') && previewUrl && (
+          <ReportPreview
+            photoUrl={previewUrl}
+            position={shotPos ?? position}
+            draft={draft}
+            onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))}
+            notice={notice}
+            blocked={blocked}
+            fallback={fallback}
+            submitting={step === 'submitting'}
+            onSubmit={() => submit(false)}
+            onRetake={reset}
+          />
+        )}
+
+        {step === 'duplicate' && (
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 text-center space-y-4 shadow-sm">
+            <p className="text-4xl">📍</p>
+            <p className="font-semibold text-zinc-900 dark:text-zinc-50">
+              {t('report.duplicateTitle', 'This looks already reported nearby')}
+            </p>
+            <p className="text-xs text-zinc-500">
+              {t('report.duplicateHint', 'Upvote the existing report so it gets attention faster.')}
+            </p>
+            <div className="flex flex-col gap-2 pt-2">
+              {resultId && (
+                <Link
+                  href={`/issues/${resultId}`}
+                  className="rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-xs font-semibold shadow-sm"
+                >
+                  {t('report.viewUpvote', 'View and upvote')}
+                </Link>
+              )}
+              <button
+                onClick={() => submit(true)}
+                className="rounded-full border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
               >
-                {t('report.viewUpvote', 'View and upvote')}
-              </Link>
-            )}
-            <button
-              onClick={() => submit(true)}
-              className="rounded-xl border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium"
-            >
-              {t('report.reportAnyway', "It's a different issue, report anyway")}
-            </button>
-            <button onClick={reset} className="text-sm text-zinc-500 hover:text-cyan-600">
-              {t('common.cancel', 'Cancel')}
-            </button>
+                {t('report.reportAnyway', "It's a different issue, report anyway")}
+              </button>
+              <button onClick={reset} className="text-xs text-zinc-500 hover:text-teal-600">
+                {t('common.cancel', 'Cancel')}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {step === 'done' && (
-        <div className="text-center py-10 space-y-3">
-          <p className="text-4xl">✅</p>
-          <p className="font-medium">
-            {resultKind === 'reopened'
-              ? t('report.reopened', 'Existing issue reopened')
-              : t('report.successTitle', 'Issue reported!')}
-          </p>
-          <p className="text-sm text-zinc-500">
-            {resultKind === 'reopened'
-              ? t('report.reopenedDesc', 'A recently fixed issue here was reopened because of your report.')
-              : t('report.successDesc', 'Thank you for being an active citizen.')}
-          </p>
-          <div className="flex flex-col gap-2 pt-2">
-            {resultId && (
-              <Link
-                href={`/issues/${resultId}`}
-                className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium"
+        {step === 'done' && (
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 text-center space-y-3 shadow-sm">
+            <p className="text-4xl">✅</p>
+            <p className="font-bold text-base text-zinc-900 dark:text-zinc-50">
+              {resultKind === 'reopened'
+                ? t('report.reopened', 'Existing issue reopened')
+                : t('report.successTitle', 'Issue reported successfully!')}
+            </p>
+            <p className="text-xs text-zinc-500">
+              {resultKind === 'reopened'
+                ? t('report.reopenedDesc', 'A recently closed issue here was reopened because of your fresh report.')
+                : t('report.successDesc', 'Department officers have been notified. Thank you for making your community better.')}
+            </p>
+            <div className="flex flex-col gap-2 pt-3">
+              {resultId && (
+                <Link
+                  href={`/issues/${resultId}`}
+                  className="rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-xs font-semibold shadow-sm"
+                >
+                  {t('report.viewReport', 'Track your report')}
+                </Link>
+              )}
+              <button
+                onClick={reset}
+                className="rounded-full border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 transition"
               >
-                {t('report.viewReport', 'View your report')}
+                {t('report.reportAnother', 'Report another issue')}
+              </button>
+              <Link href="/" className="text-xs text-zinc-500 hover:text-teal-600 pt-1">
+                {t('report.backToMap', 'Back to civic map')}
               </Link>
-            )}
-            <button
-              onClick={reset}
-              className="rounded-xl border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium"
-            >
-              {t('report.reportAnother', 'Report another issue')}
-            </button>
-            <Link href="/" className="text-sm text-zinc-500 hover:text-cyan-600">
-              {t('report.backToMap', 'Back to map')}
-            </Link>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {step === 'error' && (
-        <div className="text-center py-10 space-y-3">
-          <p className="text-4xl">⚠️</p>
-          <p className="text-sm text-zinc-600 dark:text-zinc-300">{errorMsg}</p>
-          <div className="flex flex-col gap-2">
-            <Link
-              href="/login?next=/report"
-              className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium"
-            >
-              {t('auth.signIn', 'Go to sign in')}
-            </Link>
-            <button onClick={reset} className="text-sm text-zinc-500 hover:text-cyan-600">
-              {t('common.tryAgain', 'Try again')}
-            </button>
+        {step === 'error' && (
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 text-center space-y-3 shadow-sm">
+            <p className="text-4xl">⚠️</p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 font-medium">{errorMsg}</p>
+            <div className="flex flex-col gap-2 pt-2">
+              <Link
+                href="/login?next=/report"
+                className="rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-xs font-semibold"
+              >
+                {t('auth.signIn', 'Go to sign in')}
+              </Link>
+              <button onClick={reset} className="text-xs text-zinc-500 hover:text-teal-600">
+                {t('common.tryAgain', 'Try again')}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

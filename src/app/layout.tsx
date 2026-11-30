@@ -5,7 +5,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import { I18nProvider } from '@/lib/i18n/context';
 import { OnlineSyncListener } from '@/components/layout/online-sync-listener';
 import {
-  Manrope,
+  Inter,
   Noto_Sans_Kannada,
   Noto_Sans_Devanagari,
   Noto_Sans_Bengali,
@@ -13,14 +13,14 @@ import {
 } from 'next/font/google';
 import './globals.css';
 
-const latin = Manrope({ subsets: ['latin'], variable: '--font-latin', display: 'swap' });
+const latin = Inter({ subsets: ['latin'], variable: '--font-latin', display: 'swap' });
 const kn = Noto_Sans_Kannada({ subsets: ['kannada'], variable: '--font-kn', display: 'swap', preload: false });
 const hi = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-hi', display: 'swap', preload: false });
 const bn = Noto_Sans_Bengali({ subsets: ['bengali'], variable: '--font-bn', display: 'swap', preload: false });
 const pa = Noto_Sans_Gurmukhi({ subsets: ['gurmukhi'], variable: '--font-pa', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
-  title: 'Pradeshta',
+  title: 'Pradeshta - Civic Governance Platform',
   description: 'Report · Track · Resolve civic issues in your community',
   manifest: '/manifest.webmanifest',
 };
@@ -49,14 +49,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body
-        className="font-sans antialiased bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen"
+        className="font-sans antialiased bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen flex flex-col"
       >
         <ToastProvider>
           <I18nProvider>
-            <OnlineSyncListener />
-            <Navbar />
-            <main className="mx-auto max-w-6xl pb-20 md:pb-6">{children}</main>
-            <BottomNav />
+            <div className="flex flex-col min-h-screen flex-1">
+              <OnlineSyncListener />
+              <Navbar />
+              <main className="flex-1 flex flex-col w-full mx-auto max-w-6xl pb-24 md:pb-6">{children}</main>
+              <BottomNav />
+            </div>
           </I18nProvider>
         </ToastProvider>
         <script
