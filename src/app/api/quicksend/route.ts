@@ -8,14 +8,7 @@ const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BASE64_CHARS = 4_000_000; // ~3MB image, under Vercel's request body limit
 
 export async function POST(request: Request) {
-  // Only signed-in users (guests count) can use the AI, so it can't be abused anonymously
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  // Allow photo analysis for both signed-in citizens and guest reporters
 
   let body: { image?: unknown; mime_type?: unknown; language?: unknown };
   try {

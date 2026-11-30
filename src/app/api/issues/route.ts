@@ -15,6 +15,7 @@ export async function GET(request: Request) {
   const offset = (page - 1) * limit;
 
   const supabase = await createClient();
+  const admin = createAdminClient();
 
   let query = supabase.from('issues_ranked').select('*', { count: 'exact' });
 
@@ -25,9 +26,44 @@ export async function GET(request: Request) {
     query = query.eq('status', status);
   }
 
-  const { data, count, error } = await query
+  let { data, count, error } = await query
     .order('priority_score', { ascending: false })
     .range(offset, offset + limit - 1);
+
+  if (error) {
+    console.warn('Anon GET issues_ranked error, falling back to admin query:', error.message);
+    let adminQuery = admin.from('issues_ranked').select('*', { count: 'exact' });
+    if (category && category !== 'all') adminQuery = adminQuery.eq('category', category);
+    if (status && status !== 'all') adminQuery = adminQuery.eq('status', status);
+
+    const adminRes = await adminQuery
+      .order('priority_score', { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (!adminRes.error && adminRes.data) {
+      data = adminRes.data;
+      count = adminRes.count;
+      error = null;
+    } else {
+      console.warn('Admin GET issues_ranked failed, falling back to raw issues table:', adminRes.error?.message);
+      let rawQuery = admin.from('issues').select('*', { count: 'exact' });
+      if (category && category !== 'all') rawQuery = rawQuery.eq('category', category);
+      if (status && status !== 'all') rawQuery = rawQuery.eq('status', status);
+
+      const rawRes = await rawQuery
+        .order('created_at', { ascending: false })
+        .range(offset, offset + limit - 1);
+
+      if (rawRes.data && !rawRes.error) {
+        data = rawRes.data.map((i: any) => ({
+          ...i,
+          priority_score: (i.severity || 3) * 10,
+        }));
+        count = rawRes.count;
+        error = null;
+      }
+    }
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

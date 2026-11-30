@@ -2,7 +2,12 @@
 // Tries the VLM_MODEL env var first, then known-good stable models, so a retired
 // or mistyped model id doesn't silently disable the AI.
 
-const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const FALLBACK_MODELS = [
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-8b',
+  'gemini-2.0-flash-lite-preview-02-05',
+];
 
 export function geminiKey(): string | null {
   for (const k of [process.env.VLM_API_KEY, process.env.GEMINI_API_KEY, process.env.SPEECH_API_KEY]) {
