@@ -111,7 +111,13 @@ export function AdminDashboardView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/stats"
+            className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3.5 py-2 text-xs font-semibold hover:border-teal-500 transition"
+          >
+            🏆 Graphs & Leaderboard
+          </Link>
           <Link
             href="/admin/departments"
             className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-700 transition"

@@ -80,3 +80,7 @@ a, button {
 .custom-issue-popup .leaflet-popup-content { margin: 0.5rem; line-height: 1.4; }
 .custom-issue-popup .leaflet-popup-tip { box-shadow: none; }
 .custom-map-pin { background: transparent; border: none; }
+
+/* Hide scrollbar for mobile horizontal pill bars */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

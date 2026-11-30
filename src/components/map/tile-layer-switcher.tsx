@@ -4,15 +4,18 @@ import { useMap } from 'react-leaflet';
 import { useEffect } from 'react';
 import { useTheme } from '@/hooks/useTheme';
 
-// TODO: Reactively switch tile layers when theme changes using useMap()
-
+/**
+ * Ensures Leaflet recalculates container dimensions on theme or viewport changes.
+ */
 export function TileLayerSwitcher() {
   const map = useMap();
   const { theme } = useTheme();
 
   useEffect(() => {
-    // TODO: Remove old tile layer and add new one based on theme
-    map.invalidateSize();
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 100);
+    return () => clearTimeout(timer);
   }, [theme, map]);
 
   return null;

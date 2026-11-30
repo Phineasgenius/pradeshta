@@ -139,11 +139,17 @@ export default async function OfficerDashboard() {
             Department: <strong className="text-zinc-800 dark:text-zinc-200">{departmentName}</strong>
           </p>
         </div>
-        <div className="text-xs text-zinc-500 flex items-center gap-3">
+        <div className="text-xs text-zinc-500 flex flex-wrap items-center gap-2.5">
           <span>
             Officer: <strong>{profile?.name || user?.email || 'Officer'}</strong>
             {profile?.designation ? ` (${profile.designation})` : ''}
           </span>
+          <Link
+            href="/stats"
+            className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:border-teal-500 transition"
+          >
+            🏆 Dept Leaderboard
+          </Link>
           {profile?.role === 'admin' && (
             <Link
               href="/admin"

@@ -64,8 +64,8 @@ export function LanguageSwitcher() {
             aria-hidden="true"
           />
 
-          {/* Unified dropdown anchored right below the button */}
-          <div className="absolute left-0 top-full mt-2 w-48 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-950/20 dark:shadow-zinc-950/50 p-1.5 z-[1100] animate-in fade-in slide-in-from-top-2 duration-150">
+          {/* Unified dropdown anchored cleanly on both mobile (left) and desktop (right) */}
+          <div className="absolute left-0 md:left-auto md:right-0 top-full mt-2 w-48 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-950/20 dark:shadow-zinc-950/50 p-1.5 z-[1100] animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="px-3 py-1.5 border-b border-zinc-100 dark:border-zinc-800 mb-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Select Language</p>
             </div>

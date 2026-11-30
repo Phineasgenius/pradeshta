@@ -22,6 +22,13 @@ export function HomeView({ issues, errorMsg }: { issues: IssueRanked[]; errorMsg
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/stats"
+            className="inline-flex items-center gap-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 hover:border-teal-500 transition"
+          >
+            <span>🏆</span>
+            <span className="hidden sm:inline">Leaderboard</span>
+          </Link>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {t('home.live', 'Live Feed')}

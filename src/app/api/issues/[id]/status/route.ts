@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { triggerSweep } from '@/lib/lazy/sweep';
@@ -18,26 +19,36 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const cookieStore = await cookies();
+  const officerCookieId = cookieStore.get('pradeshta_officer_access')?.value;
+  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+
   const supabase = await createClient();
+  const admin = createAdminClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  const effectiveUserId = user?.id || officerCookieId || null;
+
+  if (!effectiveUserId && !hasAdminCookie) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, department_id')
-    .eq('id', user.id)
-    .single();
+  if (!hasAdminCookie && effectiveUserId) {
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('role, department_id, approval_status')
+      .eq('id', effectiveUserId)
+      .maybeSingle();
 
-  if (
-    !profile ||
-    !['officer', 'dept_admin', 'admin'].includes(profile.role)
-  ) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (
+      !profile ||
+      !['officer', 'dept_admin', 'admin'].includes(profile.role) ||
+      (profile.role === 'officer' && profile.approval_status === 'pending')
+    ) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
   }
 
   const body = await request.json();
@@ -46,8 +57,6 @@ export async function POST(
     note,
     afterPhotoUrl,
   }: { status: IssueStatus; note?: string; afterPhotoUrl?: string } = body;
-
-  const admin = createAdminClient();
 
   const { data: issue } = await admin
     .from('issues')
@@ -101,7 +110,7 @@ export async function POST(
     status,
     note: note || null,
     after_photo_url: afterPhotoUrl || null,
-    changed_by: user.id,
+    changed_by: effectiveUserId,
   });
 
   // If resolved, award points to the reporter

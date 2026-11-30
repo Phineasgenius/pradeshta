@@ -79,6 +79,7 @@ export function Navbar() {
   const navLinks = [
     { href: '/', label: t('nav.map', 'Map') },
     { href: '/feed', label: t('nav.feed', 'Feed') },
+    { href: '/stats', label: t('nav.stats', 'Leaderboard') },
     { href: '/report', label: t('nav.report', 'Report') },
     { href: '/my-reports', label: t('nav.myReports', 'My Reports') },
   ];
@@ -151,6 +152,18 @@ export function Navbar() {
 
         {/* Right: Controls & Profile / Sign in */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/stats"
+            className={`md:hidden inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm transition ${
+              pathname === '/stats'
+                ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400'
+                : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+            }`}
+            aria-label="Stats & Department Leaderboard"
+            title="Stats & Department Leaderboard"
+          >
+            🏆
+          </Link>
           <div className="hidden md:block">
             <LanguageSwitcher />
           </div>

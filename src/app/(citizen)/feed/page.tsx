@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { IssueCard } from '@/components/issues/issue-card';
+import { CATEGORIES } from '@/lib/categories';
 import { useTranslation } from '@/lib/i18n/context';
 import type { IssueRanked } from '@/types';
 
@@ -13,17 +15,19 @@ export default function FeedPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
 
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState<'priority' | 'newest' | 'votes'>('priority');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const statusFilters = [
     { label: t('feed.all', 'All'), value: 'all' },
     { label: t('feed.open', 'Open'), value: 'reported' },
     { label: t('feed.assigned', 'Assigned'), value: 'assigned' },
     { label: t('feed.inProgress', 'In Progress'), value: 'in_progress' },
-    { label: t('feed.needsVerification', 'Needs Verification'), value: 'pending_verification' },
+    { label: t('feed.needsVerification', 'Verify'), value: 'pending_verification' },
     { label: t('feed.resolved', 'Resolved'), value: 'resolved' },
   ];
 
@@ -49,6 +53,7 @@ export default function FeedPage() {
           const newIssues: IssueRanked[] = data.issues || [];
           setIssues((prev) => (append ? [...prev, ...newIssues] : newIssues));
           setHasMore(Boolean(data.hasMore));
+          setTotalCount(data.totalCount ?? newIssues.length);
           setPage(pageToLoad);
         }
       } catch (err) {
@@ -61,7 +66,6 @@ export default function FeedPage() {
     [selectedStatus, selectedCategory]
   );
 
-  // Reload issues when filter selection changes
   useEffect(() => {
     fetchIssues(1, false);
   }, [fetchIssues]);
@@ -72,36 +76,84 @@ export default function FeedPage() {
     }
   };
 
-  const categories = Array.from(
-    new Set(issues.map((i) => i.category).filter(Boolean) as string[])
-  );
+  const filteredAndSorted = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? issues.filter(
+          (i) =>
+            i.description?.toLowerCase().includes(q) ||
+            i.category?.toLowerCase().includes(q) ||
+            i.address?.toLowerCase().includes(q)
+        )
+      : issues;
 
-  const sortedIssues = [...issues].sort((a, b) => {
-    if (sortBy === 'priority') return (b.priority_score || 0) - (a.priority_score || 0);
-    if (sortBy === 'votes') return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes);
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-  });
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'priority') return (b.priority_score || 0) - (a.priority_score || 0);
+      if (sortBy === 'votes') return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes);
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [issues, searchQuery, sortBy]);
 
   return (
-    <div className="p-4 space-y-4 max-w-4xl mx-auto">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">
-          {t('feed.title', 'Community Issue Feed')}
-        </h1>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          {t('feed.subtitle', 'Explore civic issues filed by citizens, sort by urgency, and upvote fixes.')}
-        </p>
+    <div className="px-3 sm:px-4 pt-3 sm:pt-4 pb-6 space-y-3.5 max-w-4xl mx-auto w-full">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
+              {t('feed.title', 'Community Issue Feed')}
+            </h1>
+            {!loading && (
+              <span className="shrink-0 rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                {totalCount}
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+            {t('feed.subtitle', 'Explore civic issues, sort by urgency, and upvote fixes.')}
+          </p>
+        </div>
+
+        <Link
+          href="/stats"
+          className="shrink-0 inline-flex items-center gap-1 rounded-full border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/40 px-2.5 py-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition"
+        >
+          <span>🏆</span>
+          <span className="hidden xs:inline">Leaderboard</span>
+          <span className="xs:hidden">Stats</span>
+        </Link>
       </div>
 
-      {/* Filter and Sort Bar */}
-      <div className="space-y-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-3 shadow-sm">
-        {/* Status Pills */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      {/* Mobile-First Filter & Search Card */}
+      <div className="space-y-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-2.5 sm:p-3 shadow-sm">
+        {/* Search bar */}
+        <div className="relative">
+          <svg
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search issues, landmarks, categories..."
+            className="w-full h-9 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50 dark:bg-zinc-800/70 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+          />
+        </div>
+
+        {/* Status Pills - smooth horizontal scroll on phone */}
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5 px-0.5 no-scrollbar">
           {statusFilters.map((f) => (
             <button
               key={f.value}
+              type="button"
               onClick={() => setSelectedStatus(f.value)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition active:scale-95 ${
                 selectedStatus === f.value
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -112,34 +164,36 @@ export default function FeedPage() {
           ))}
         </div>
 
-        {/* Category & Sort controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-zinc-500">{t('feed.category', 'Category:')}</span>
+        {/* Category & Sort: clean 2-column grid on mobile */}
+        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="min-w-0">
+            <label className="sr-only" htmlFor="feed-category">Category</label>
             <select
+              id="feed-category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none"
+              className="w-full h-9 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-teal-500/40 truncate"
             >
               <option value="all">{t('feed.allCategories', 'All Categories')}</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat.replace('_', ' ')}
+              {CATEGORIES.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-zinc-500">{t('feed.sortBy', 'Sort by:')}</span>
+          <div className="min-w-0">
+            <label className="sr-only" htmlFor="feed-sort">Sort by</label>
             <select
+              id="feed-sort"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none"
+              onChange={(e) => setSortBy(e.target.value as 'priority' | 'newest' | 'votes')}
+              className="w-full h-9 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-teal-500/40 truncate"
             >
-              <option value="priority">{t('feed.priorityScore', 'Priority Score')}</option>
-              <option value="votes">{t('feed.netVotes', 'Net Upvotes')}</option>
-              <option value="newest">{t('feed.mostRecent', 'Most Recent')}</option>
+              <option value="priority">{t('feed.priorityScore', 'Sort: Priority')}</option>
+              <option value="votes">{t('feed.netVotes', 'Sort: Top Voted')}</option>
+              <option value="newest">{t('feed.mostRecent', 'Sort: Most Recent')}</option>
             </select>
           </div>
         </div>
@@ -147,16 +201,16 @@ export default function FeedPage() {
 
       {/* Issues list */}
       {loading ? (
-        <div className="py-16 text-center">
-          <div className="animate-spin h-8 w-8 border-3 border-cyan-600 border-t-transparent rounded-full mx-auto" />
+        <div className="py-14 text-center">
+          <div className="animate-spin h-8 w-8 border-3 border-teal-600 border-t-transparent rounded-full mx-auto" />
           <p className="mt-3 text-xs text-zinc-500">
             {t('feed.loading', 'Loading issues...')}
           </p>
         </div>
-      ) : sortedIssues.length > 0 ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {sortedIssues.map((issue) => (
+      ) : filteredAndSorted.length > 0 ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
+            {filteredAndSorted.map((issue) => (
               <IssueCard key={issue.id} issue={issue} />
             ))}
           </div>
@@ -167,7 +221,7 @@ export default function FeedPage() {
                 type="button"
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="inline-flex items-center justify-center rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:border-cyan-500 transition disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:border-teal-500 active:scale-[0.98] transition disabled:opacity-50"
               >
                 {loadingMore
                   ? t('feed.loading', 'Loading issues...')
@@ -177,13 +231,23 @@ export default function FeedPage() {
           )}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-12 text-center space-y-2">
-          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            {t('feed.noIssues', 'No matching issues found')}
+        <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-10 text-center space-y-3">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {t('feed.empty', 'No issues match your current filters.')}
           </p>
-          <p className="text-xs text-zinc-400">
-            {t('feed.noIssuesDesc', 'Try adjusting your category or status filters to see more results.')}
-          </p>
+          {(selectedStatus !== 'all' || selectedCategory !== 'all' || searchQuery) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedStatus('all');
+                setSelectedCategory('all');
+                setSearchQuery('');
+              }}
+              className="inline-flex items-center rounded-full border border-zinc-300 dark:border-zinc-700 px-4 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+            >
+              Reset filters
+            </button>
+          )}
         </div>
       )}
     </div>
