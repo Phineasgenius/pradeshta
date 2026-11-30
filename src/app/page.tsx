@@ -3,9 +3,9 @@ import { IssueMap } from '@/components/map/issue-map';
 import { IssueCard } from '@/components/issues/issue-card';
 import { createClient } from '@/lib/supabase/server';
 import { triggerSweep } from '@/lib/lazy/sweep';
-import type { Issue } from '@/types';
+import type { IssueRanked } from '@/types';
 
-export const revalidate = 10; // Revalidate every 10 seconds
+export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const supabase = await createClient();
@@ -13,20 +13,26 @@ export default async function HomePage() {
   // Trigger background sweep (non-blocking)
   triggerSweep().catch(console.error);
 
-  let issues: Issue[] = [];
+  let issues: IssueRanked[] = [];
+  let errorMsg: string | null = null;
   try {
     const { data, error } = await supabase
       .from('issues_ranked')
       .select('*')
       .order('priority_score', { ascending: false })
-      .limit(20);
+      .limit(50);
 
-    if (!error && data) {
-      issues = data as Issue[];
+    if (error) {
+      errorMsg = error.message;
+    } else if (data) {
+      issues = data as IssueRanked[];
     }
-  } catch (err) {
+  } catch (err: any) {
     console.warn('Failed to fetch home issues:', err);
+    errorMsg = err?.message || 'Failed to fetch issues';
   }
+
+  const feed = issues.slice(0, 6);
 
   return (
     <div className="px-4 pt-4 space-y-6">
@@ -79,24 +85,32 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        {issues.length > 0 ? (
+        {errorMsg && (
+          <p className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-700 dark:text-red-300">
+            Could not load issues: {errorMsg}
+          </p>
+        )}
+
+        {feed.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {issues.slice(0, 6).map((issue) => (
+            {feed.map((issue) => (
               <IssueCard key={issue.id} issue={issue} />
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-8 text-center space-y-3">
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              No issues reported nearby yet.
-            </p>
-            <Link
-              href="/report"
-              className="inline-flex items-center rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-cyan-500/50 transition"
-            >
-              Be the first to report one
-            </Link>
-          </div>
+          !errorMsg && (
+            <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-8 text-center space-y-3">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                No issues reported nearby yet.
+              </p>
+              <Link
+                href="/report"
+                className="inline-flex items-center rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-cyan-500/50 transition"
+              >
+                Be the first to report one
+              </Link>
+            </div>
+          )
         )}
       </section>
     </div>

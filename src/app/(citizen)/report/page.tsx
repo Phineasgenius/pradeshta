@@ -1,325 +1,334 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CameraCapture } from '@/components/report/camera-capture';
-import { ReportPreview } from '@/components/report/report-preview';
-import { VoiceInput } from '@/components/report/voice-input';
-import { Modal } from '@/components/ui/modal';
-import { useToast } from '@/components/ui/toast';
 import { useGeolocation } from '@/hooks/useGeolocation';
-import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { compressImage } from '@/lib/image/compress';
-import { saveDraft } from '@/lib/offline/queue';
 import { createClient } from '@/lib/supabase/client';
+import { ensureUser } from '@/lib/supabase/ensure-user';
+import { compressImage } from '@/lib/image/compress';
+import { CameraCapture } from '@/components/report/camera-capture';
+import { ReportPreview, type ReportDraft } from '@/components/report/report-preview';
+import { saveDraft } from '@/lib/offline/queue';
 import { useTranslation } from '@/lib/i18n/context';
-import type { QuickSendResponse } from '@/types';
+import type { LatLng, QuickSendResponse } from '@/types';
+
+type Step = 'capture' | 'analyzing' | 'preview' | 'submitting' | 'done' | 'duplicate' | 'error';
+type Analysis = QuickSendResponse & { fallback?: boolean };
+
+// Only block a photo when the AI is very sure it is not a real civic issue
+const BLOCK_CONFIDENCE = 0.85;
+
+const EMPTY_DRAFT: ReportDraft = { category: 'other', severity: 3, description: '' };
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function ReportPage() {
-  const { t } = useTranslation();
-  const { position, loading: geoLoading } = useGeolocation();
-  const isOnline = useOnlineStatus();
-  const { addToast } = useToast();
+  const { t, locale } = useTranslation();
+  const [supabase] = useState(() => createClient());
+  const { position, loading: geoLoading, refresh: refreshLocation } = useGeolocation();
 
-  const [step, setStep] = useState<'capture' | 'analyzing' | 'preview' | 'done'>('capture');
-  const [photoUrl, setPhotoUrl] = useState<string>('');
-  const [rawFile, setRawFile] = useState<File | null>(null);
-  const [analysis, setAnalysis] = useState<QuickSendResponse | undefined>(undefined);
-  const [submitting, setSubmitting] = useState(false);
-  const [createdIssueId, setCreatedIssueId] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>('capture');
+  const [cameraKey, setCameraKey] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ReportDraft>(EMPTY_DRAFT);
+  const [blocked, setBlocked] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [shotPos, setShotPos] = useState<LatLng | null>(null);
+  const [resultId, setResultId] = useState<string | null>(null);
+  const [resultKind, setResultKind] = useState<'created' | 'reopened'>('created');
 
-  // Duplicate detection state
-  const [duplicateModal, setDuplicateModal] = useState<{
-    isOpen: boolean;
-    existingIssueId: string;
-    message: string;
-  }>({
-    isOpen: false,
-    existingIssueId: '',
-    message: '',
-  });
+  const fileRef = useRef<File | null>(null);
+  const uploadedUrlRef = useRef<string | null>(null);
 
-  const handleCapture = async (file: File) => {
-    setRawFile(file);
-    const defaultPosition = position || { lat: 12.9716, lng: 77.5946 };
+  // Free the object URL when it changes or the page closes
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
-    // 1. Client-side photo compression
-    let compressedFile = file;
-    try {
-      compressedFile = await compressImage(file);
-    } catch (e) {
-      console.warn('Compression skipped:', e);
-    }
+  const reset = () => {
+    fileRef.current = null;
+    uploadedUrlRef.current = null;
+    setPreviewUrl(null);
+    setDraft(EMPTY_DRAFT);
+    setBlocked(false);
+    setFallback(false);
+    setNotice(null);
+    setErrorMsg('');
+    setShotPos(null);
+    setResultId(null);
+    setCameraKey((k) => k + 1);
+    setStep('capture');
+  };
 
-    // Convert to local URL / data URL for preview and fallback
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = reader.result as string;
+  const onCapture = async (raw: File) => {
+    setStep('analyzing');
+    setNotice(null);
+    setShotPos(position); // GPS at the moment of capture
 
-      // Check if offline
-      if (!isOnline) {
-        await saveDraft({
-          id: Math.random().toString(36).substring(2, 9),
-          photo_blob: compressedFile,
-          latitude: defaultPosition.lat,
-          longitude: defaultPosition.lng,
-          description: '',
-          created_at: new Date().toISOString(),
-          synced: false,
-        });
-        addToast('Saved offline — will sync automatically when connected', 'info');
-        setStep('done');
+    const file = await compressImage(raw);
+    fileRef.current = file;
+    uploadedUrlRef.current = null;
+    setPreviewUrl(URL.createObjectURL(file));
+
+    let analysis: Analysis | null = null;
+
+    if (navigator.onLine) {
+      const user = await ensureUser(supabase);
+      if (!user) {
+        setErrorMsg('Please sign in (or enable guest sign-in) to report an issue.');
+        setStep('error');
         return;
       }
-
-      setStep('analyzing');
-
-      // 2. Direct upload to Supabase Storage if bucket exists
-      let uploadedUrl = dataUrl;
-      try {
-        const supabase = createClient();
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.jpg`;
-        const { data: uploadData, error: uploadErr } = await supabase.storage
-          .from('issue-photos')
-          .upload(fileName, compressedFile, { contentType: 'image/jpeg' });
-
-        if (!uploadErr && uploadData) {
-          const { data: { publicUrl } } = supabase.storage
-            .from('issue-photos')
-            .getPublicUrl(fileName);
-          if (publicUrl) uploadedUrl = publicUrl;
-        }
-      } catch (err) {
-        console.warn('Direct storage upload failed, using data URL fallback:', err);
-      }
-
-      setPhotoUrl(uploadedUrl);
-
-      // 3. QuickSend AI model call
       try {
         const res = await fetch('/api/quicksend', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ photoUrl: uploadedUrl }),
+          body: JSON.stringify({
+            image: await fileToBase64(file),
+            mime_type: 'image/jpeg',
+            language: locale || 'en',
+          }),
         });
-
-        if (res.ok) {
-          const aiData: QuickSendResponse = await res.json();
-          setAnalysis(aiData);
-        } else {
-          setAnalysis({
-            is_valid: true,
-            confidence: 0.85,
-            category: 'road_damage',
-            severity: 3,
-            description: 'Issue reported at this location.',
-          });
-        }
+        if (res.ok) analysis = (await res.json()) as Analysis;
       } catch (err) {
-        console.error('AI quicksend error:', err);
-        setAnalysis({
-          is_valid: true,
-          confidence: 0.8,
-          category: 'road_damage',
-          severity: 3,
-          description: 'Civic issue report.',
-        });
+        console.error('QuickSend failed:', err);
       }
+    }
 
-      setStep('preview');
-    };
-    reader.readAsDataURL(compressedFile);
+    if (analysis && !analysis.fallback) {
+      setDraft({
+        category: analysis.category || 'other',
+        severity: analysis.severity || 3,
+        description: analysis.description || '',
+      });
+      setFallback(false);
+      setBlocked(!analysis.is_valid && analysis.confidence >= BLOCK_CONFIDENCE);
+    } else {
+      setDraft(EMPTY_DRAFT);
+      setFallback(true);
+      setBlocked(false);
+    }
+
+    setStep('preview');
   };
 
-  const handleSubmit = async (data: {
-    category: string;
-    severity: number;
-    description: string;
-    address?: string;
-  }) => {
-    setSubmitting(true);
-    const coords = position || { lat: 12.9716, lng: 77.5946 };
+  const submit = async (force = false) => {
+    const pos = shotPos ?? position;
+    if (!pos) {
+      setNotice('We need your location to file the report. Allow location access, then try again.');
+      refreshLocation();
+      setStep('preview');
+      return;
+    }
+    const file = fileRef.current;
+    if (!file) return;
+
+    if (!navigator.onLine) {
+      try {
+        await saveDraft({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          photo_blob: file,
+          latitude: pos.lat,
+          longitude: pos.lng,
+          description: draft.description || `${draft.category} issue`,
+          created_at: new Date().toISOString(),
+          synced: false,
+        });
+        setNotice(t('report.offlineQueued', 'Offline: report saved locally and will auto-sync when online.'));
+        setStep('done');
+      } catch (err) {
+        setNotice('Could not save offline report.');
+      }
+      return;
+    }
+
+    setStep('submitting');
+    setNotice(null);
 
     try {
+      const user = await ensureUser(supabase);
+      if (!user) {
+        setErrorMsg('Please sign in (or enable guest sign-in) to report an issue.');
+        setStep('error');
+        return;
+      }
+
+      // Upload straight to Storage (keeps big files out of the API route)
+      if (!uploadedUrlRef.current) {
+        const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const { error: uploadError } = await supabase.storage
+          .from('issue-photos')
+          .upload(path, file, { contentType: 'image/jpeg', upsert: false });
+        if (uploadError) throw new Error(`Photo upload failed: ${uploadError.message}`);
+        uploadedUrlRef.current = supabase.storage.from('issue-photos').getPublicUrl(path).data.publicUrl;
+      }
+
       const res = await fetch('/api/issues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: data.category,
-          severity: data.severity,
-          description: data.description,
-          photoUrl,
-          lat: coords.lat,
-          lng: coords.lng,
-          address: data.address,
+          photo_url: uploadedUrlRef.current,
+          lat: pos.lat,
+          lng: pos.lng,
+          category: draft.category,
+          severity: draft.severity,
+          description: draft.description,
+          force,
         }),
       });
-
-      const result = await res.json();
-
-      if (res.status === 429) {
-        addToast(result.error || 'Spam limit: Too many reports nearby in 24h', 'error');
-        setSubmitting(false);
-        return;
-      }
-
-      if (result.duplicate) {
-        setDuplicateModal({
-          isOpen: true,
-          existingIssueId: result.existing_issue_id,
-          message: result.message || 'A similar issue already exists nearby. Upvote it instead?',
-        });
-        setSubmitting(false);
-        return;
-      }
-
-      if (result.reopened) {
-        addToast('A previously resolved issue at this location was reopened with your report!', 'success');
-        setCreatedIssueId(result.issue_id);
-        setStep('done');
-        return;
-      }
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        addToast(result.error || 'Failed to submit report', 'error');
-        setSubmitting(false);
+        setNotice(data.error || 'Could not submit the report. Please try again.');
+        setStep('preview');
         return;
       }
 
-      addToast('Issue submitted successfully! (+10 pts)', 'success');
-      setCreatedIssueId(result.issue?.id || null);
-      setStep('done');
+      setResultId(data.issue_id ?? null);
+      if (data.outcome === 'duplicate') {
+        setStep('duplicate');
+      } else {
+        setResultKind(data.outcome === 'reopened' ? 'reopened' : 'created');
+        setStep('done');
+      }
     } catch (err) {
-      console.error('Submit report error:', err);
-      addToast('Network error submitting report', 'error');
-    } finally {
-      setSubmitting(false);
+      console.error(err);
+      setNotice(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      setStep('preview');
     }
   };
 
   return (
-    <div className="min-h-screen p-4 max-w-xl mx-auto space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold tracking-tight">{t('report.title', 'Report an Issue')}</h1>
-        <div className="flex items-center gap-2">
-          <VoiceInput
-            onTranscript={(text) => {
-              addToast(`Voice recorded: "${text}"`, 'info');
-              if (analysis) {
-                setAnalysis({
-                  ...analysis,
-                  description: analysis.description ? `${analysis.description} (${text})` : text,
-                });
-              }
-            }}
-          />
-        </div>
-      </div>
+    <div className="mx-auto max-w-md p-4 space-y-4">
+      <h1 className="text-xl font-bold">{t('report.title', 'Report an Issue')}</h1>
 
       {step === 'capture' && (
-        <div className="space-y-4">
-          <CameraCapture onCapture={handleCapture} />
-          <div className="text-xs text-zinc-500 dark:text-zinc-400 text-center space-y-1">
-            <p>
-              {geoLoading
-                ? t('report.gpsAcquiring', '📍 Acquiring your GPS location...')
-                : position
-                  ? `${t('report.gpsAttached', '📍 GPS Attached:')} ${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`
-                  : t('report.gpsDefault', '📍 Default GPS Location: Bangalore (12.9716, 77.5946)')}
-            </p>
-            <p className="text-[11px] text-zinc-400">
-              {t('report.directCamera', 'Direct camera capture only. Photos are automatically compressed before upload.')}
-            </p>
-          </div>
+        <div className="space-y-3">
+          <CameraCapture key={cameraKey} onCapture={onCapture} />
+          <p className="text-xs text-zinc-500 text-center">
+            {geoLoading
+              ? t('report.gettingLocation', '📍 Getting your location…')
+              : position
+                ? `📍 ${position.lat.toFixed(4)}, ${position.lng.toFixed(4)}`
+                : t('report.locationUnavailable', '⚠️ Location unavailable. Allow location access to report.')}
+          </p>
         </div>
       )}
 
       {step === 'analyzing' && (
-        <div className="text-center py-16 space-y-4">
-          <div className="animate-spin h-10 w-10 border-4 border-cyan-600 border-t-transparent rounded-full mx-auto" />
-          <div>
-            <p className="font-semibold text-zinc-800 dark:text-zinc-200">
-              {t('report.analyzingTitle', 'Analyzing Photo with AI')}
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">
-              {t('report.analyzingDesc', 'Validating civic issue, detecting category, and assessing severity...')}
-            </p>
-          </div>
+        <div className="text-center py-12">
+          <div className="animate-spin h-8 w-8 border-4 border-cyan-600 border-t-transparent rounded-full mx-auto" />
+          <p className="mt-4 text-zinc-500">{t('report.analyzing', 'Analyzing your photo…')}</p>
         </div>
       )}
 
-      {step === 'preview' && (
+      {(step === 'preview' || step === 'submitting') && previewUrl && (
         <ReportPreview
-          photoUrl={photoUrl}
-          analysis={analysis}
-          position={position || { lat: 12.9716, lng: 77.5946 }}
-          submitting={submitting}
-          onSubmit={handleSubmit}
-          onRetake={() => {
-            setStep('capture');
-            setPhotoUrl('');
-            setAnalysis(undefined);
-          }}
+          photoUrl={previewUrl}
+          position={shotPos ?? position}
+          draft={draft}
+          onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))}
+          notice={notice}
+          blocked={blocked}
+          fallback={fallback}
+          submitting={step === 'submitting'}
+          onSubmit={() => submit(false)}
+          onRetake={reset}
         />
       )}
 
-      {step === 'done' && (
-        <div className="text-center py-12 space-y-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 shadow-sm">
-          <span className="text-5xl">✅</span>
-          <div>
-            <h2 className="text-lg font-bold">
-              {t('report.successTitle', 'Issue Reported Successfully!')}
-            </h2>
-            <p className="text-sm text-zinc-500 mt-1">
-              {t('report.successDesc', 'Your report has been auto-routed to the responsible municipal department.')}
-            </p>
-          </div>
-          <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
-            {createdIssueId && (
+      {step === 'duplicate' && (
+        <div className="space-y-4 text-center py-8">
+          <p className="text-4xl">📍</p>
+          <p className="font-medium">{t('report.duplicateTitle', 'This looks already reported nearby')}</p>
+          <p className="text-sm text-zinc-500">
+            {t('report.duplicateHint', 'Upvote the existing report so it gets attention faster.')}
+          </p>
+          <div className="flex flex-col gap-2">
+            {resultId && (
               <Link
-                href={`/issues/${createdIssueId}`}
-                className="inline-flex items-center justify-center rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-cyan-700 transition"
+                href={`/issues/${resultId}`}
+                className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium"
               >
-                {t('report.viewDetails', 'View Issue Details')}
+                {t('report.viewUpvote', 'View and upvote')}
               </Link>
             )}
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center rounded-xl border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition"
+            <button
+              onClick={() => submit(true)}
+              className="rounded-xl border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium"
             >
-              {t('report.backHome', 'Back to Home Map')}
+              {t('report.reportAnyway', "It's a different issue, report anyway")}
+            </button>
+            <button onClick={reset} className="text-sm text-zinc-500 hover:text-cyan-600">
+              {t('common.cancel', 'Cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 'done' && (
+        <div className="text-center py-10 space-y-3">
+          <p className="text-4xl">✅</p>
+          <p className="font-medium">
+            {resultKind === 'reopened'
+              ? t('report.reopened', 'Existing issue reopened')
+              : t('report.successTitle', 'Issue reported!')}
+          </p>
+          <p className="text-sm text-zinc-500">
+            {resultKind === 'reopened'
+              ? t('report.reopenedDesc', 'A recently fixed issue here was reopened because of your report.')
+              : t('report.successDesc', 'Thank you for being an active citizen.')}
+          </p>
+          <div className="flex flex-col gap-2 pt-2">
+            {resultId && (
+              <Link
+                href={`/issues/${resultId}`}
+                className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium"
+              >
+                {t('report.viewReport', 'View your report')}
+              </Link>
+            )}
+            <button
+              onClick={reset}
+              className="rounded-xl border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium"
+            >
+              {t('report.reportAnother', 'Report another issue')}
+            </button>
+            <Link href="/" className="text-sm text-zinc-500 hover:text-cyan-600">
+              {t('report.backToMap', 'Back to map')}
             </Link>
           </div>
         </div>
       )}
 
-      {/* Duplicate detection modal */}
-      <Modal
-        isOpen={duplicateModal.isOpen}
-        onClose={() => setDuplicateModal({ isOpen: false, existingIssueId: '', message: '' })}
-        title="Similar Issue Detected"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {duplicateModal.message}
-          </p>
-          <div className="flex gap-3">
+      {step === 'error' && (
+        <div className="text-center py-10 space-y-3">
+          <p className="text-4xl">⚠️</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">{errorMsg}</p>
+          <div className="flex flex-col gap-2">
             <Link
-              href={`/issues/${duplicateModal.existingIssueId}`}
-              className="flex-1 text-center rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium transition"
+              href="/login?next=/report"
+              className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 text-sm font-medium"
             >
-              Upvote Existing Issue
+              {t('auth.signIn', 'Go to sign in')}
             </Link>
-            <button
-              type="button"
-              onClick={() => setDuplicateModal({ isOpen: false, existingIssueId: '', message: '' })}
-              className="flex-1 rounded-xl border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-            >
-              Dismiss
+            <button onClick={reset} className="text-sm text-zinc-500 hover:text-cyan-600">
+              {t('common.tryAgain', 'Try again')}
             </button>
           </div>
         </div>
-      </Modal>
+      )}
     </div>
   );
 }

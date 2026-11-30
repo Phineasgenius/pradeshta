@@ -5,10 +5,10 @@ import { Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import Link from 'next/link';
 import { parsePostGISPoint } from '@/lib/geo';
-import type { Issue } from '@/types';
+import type { Issue, IssueRanked, IssueStatus } from '@/types';
 
 interface MapMarkerProps {
-  issue: Issue;
+  issue: Issue | IssueRanked;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -21,10 +21,11 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function MapMarker({ issue }: MapMarkerProps) {
-  const coords = parsePostGISPoint(issue.location);
+  const isOverdue = Boolean((issue as any).is_overdue);
+  const color = STATUS_COLORS[issue.status] || '#06b6d4';
 
   const icon = useMemo(() => {
-    const color = STATUS_COLORS[issue.status] || '#06b6d4';
+    const ring = isOverdue ? 'outline: 2.5px solid #ef4444; outline-offset: 2px;' : '';
     return L.divIcon({
       className: 'custom-map-pin',
       html: `
@@ -39,6 +40,7 @@ export function MapMarker({ issue }: MapMarkerProps) {
           display: flex;
           align-items: center;
           justify-content: center;
+          ${ring}
         ">
           <div style="
             width: 8px;
@@ -53,29 +55,42 @@ export function MapMarker({ issue }: MapMarkerProps) {
       iconAnchor: [14, 28],
       popupAnchor: [0, -28],
     });
-  }, [issue.status]);
+  }, [issue.status, color, isOverdue]);
+
+  const coords = useMemo(() => {
+    if (typeof (issue as any).lat === 'number' && typeof (issue as any).lng === 'number') {
+      return { lat: (issue as any).lat, lng: (issue as any).lng };
+    }
+    if ((issue as any).location) {
+      return parsePostGISPoint((issue as any).location);
+    }
+    return null;
+  }, [issue]);
 
   if (!coords) return null;
+
+  const photo = (issue as any).photo_url || ((issue as any).photos && (issue as any).photos[0]);
 
   return (
     <Marker position={[coords.lat, coords.lng]} icon={icon}>
       <Popup className="custom-issue-popup">
         <div className="w-52 p-1 space-y-2 text-zinc-900">
-          {issue.photo_url && (
+          {photo && (
             <img
-              src={issue.photo_url}
+              src={photo}
               alt={issue.category || 'Issue'}
               className="h-24 w-full rounded-lg object-cover"
             />
           )}
           <div>
             <div className="flex items-center justify-between text-xs font-semibold capitalize text-zinc-700">
-              <span>{issue.category?.replace('_', ' ') || 'Civic Issue'}</span>
+              <span>{issue.category?.replace(/_/g, ' ') || 'Civic Issue'}</span>
               <span
-                style={{ color: STATUS_COLORS[issue.status] || '#06b6d4' }}
+                style={{ color }}
                 className="text-[10px] uppercase font-bold"
               >
-                {issue.status.replace('_', ' ')}
+                {issue.status.replace(/_/g, ' ')}
+                {isOverdue && ' · OVERDUE'}
               </span>
             </div>
             <p className="text-xs text-zinc-600 line-clamp-2 mt-1">
@@ -83,7 +98,7 @@ export function MapMarker({ issue }: MapMarkerProps) {
             </p>
           </div>
           <div className="flex items-center justify-between pt-1 border-t border-zinc-100 text-xs">
-            <span className="text-zinc-500">👍 {issue.upvotes}</span>
+            <span className="text-zinc-500">👍 {issue.upvotes ?? 0}</span>
             <Link
               href={`/issues/${issue.id}`}
               className="text-cyan-600 font-medium hover:underline text-xs"
