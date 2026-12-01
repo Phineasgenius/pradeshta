@@ -5,7 +5,7 @@
  */
 import { CATEGORIES, CATEGORY_VALUES } from '@/lib/categories';
 import type { AIAnalysis, AIVerification, QuickSendResponse } from '@/types';
-import { generate, parseJSON, toInlineImage, aiConfigured } from '@/lib/ai/provider';
+import { generate, parseJSON, toInlineImage, aiConfigured, type AIPart } from '@/lib/ai/provider';
 
 const LANGUAGE_NAMES: Record<string, string> = {
   en: 'English',
@@ -240,6 +240,64 @@ export async function verifyResolution(
     };
   } catch (err) {
     console.error('Resolution verification failed:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- Duplicate check
+
+export interface DuplicateMatch {
+  index: number; // index into candidates, -1 = none
+  same_problem: boolean;
+  confidence: number;
+  reason: string;
+  model: string;
+}
+
+/**
+ * Asks the VLM whether the new photo shows the same problem as one of the nearby
+ * open reports. Returns null if AI is unavailable (caller falls back to rules).
+ */
+export async function compareForDuplicate(
+  newImage: string,
+  newDescription: string,
+  candidates: { photo_url: string | null; description: string; category: string; distance_m: number }[]
+): Promise<DuplicateMatch | null> {
+  if (!aiConfigured() || candidates.length === 0) return null;
+  try {
+    const usable = candidates.filter((c) => c.photo_url && !c.photo_url.startsWith('data:'));
+    if (!usable.length) return null;
+    const [fresh, ...existing] = await Promise.all([
+      loadImage(newImage, 'image/jpeg'),
+      ...usable.map((c) => loadImage(c.photo_url!, 'image/jpeg')),
+    ]);
+    const parts: AIPart[] = [
+      {
+        text: `You detect duplicate civic complaints. NEW REPORT photo comes first, then ${usable.length} EXISTING open report(s) filed within ~40 m.
+NEW REPORT description: "${newDescription.slice(0, 200)}"
+Decide whether the NEW photo shows the SAME physical problem (same pothole, same garbage pile, same broken light) as one existing report. Different angle, zoom or lighting is still the same problem. A different pothole a few metres away is NOT the same.
+Reply with ONLY JSON: {"match_index": integer (0-based index of the matching EXISTING report, or -1), "same_problem": boolean, "confidence": number 0-1, "reason": "one short English sentence"}`,
+      },
+      { text: 'NEW REPORT:' },
+      { image: fresh },
+    ];
+    usable.forEach((c, i) => {
+      parts.push({ text: `EXISTING ${i} (${c.category}, ${Math.round(c.distance_m)} m away): "${c.description.slice(0, 150)}"` });
+      parts.push({ image: existing[i] });
+    });
+    const result = await generate({ parts, json: true, timeoutMs: 18_000, maxOutputTokens: 512 });
+    const raw = parseJSON(result.text);
+    const idx = Math.round(Number(raw.match_index));
+    const same = raw.same_problem === true && idx >= 0 && idx < usable.length;
+    return {
+      index: same ? candidates.indexOf(usable[idx]) : -1,
+      same_problem: same,
+      confidence: clamp(Number(raw.confidence) || 0, 0, 1),
+      reason: str(raw.reason, 200),
+      model: `${result.provider}:${result.model}`,
+    };
+  } catch (err) {
+    console.error('Duplicate comparison failed:', err instanceof Error ? err.message : err);
     return null;
   }
 }

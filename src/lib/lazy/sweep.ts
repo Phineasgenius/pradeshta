@@ -60,6 +60,14 @@ export async function triggerSweep(): Promise<{ ran: boolean; processed: number 
             }
           }
 
+          const { notifyIssueEvent } = await import('@/lib/notifications/hub');
+          await notifyIssueEvent(issue.id, {
+            kind: 'escalation',
+            title: 'Escalated: past its deadline',
+            body: 'This issue missed its resolution deadline and has been escalated to the department head.',
+            email: false,
+          });
+
           // Mark notified
           await supabase
             .from('issues')

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { NotificationBell } from '@/components/engage/notification-bell';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
@@ -168,6 +169,7 @@ export function Navbar() {
             <LanguageSwitcher />
           </div>
           <ThemeToggle />
+          {user && <NotificationBell />}
           {signedIn ? (
             <Link
               href="/profile"

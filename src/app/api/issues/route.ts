@@ -5,7 +5,19 @@ import { toPostGISPoint } from '@/lib/geo';
 import { isCategory } from '@/lib/categories';
 import { triggerSweep } from '@/lib/lazy/sweep';
 import { sendAssignmentEmail } from '@/lib/notifications/email';
-import { analyzeImage, sanitizeAnalysis } from '@/lib/ai/vlm';
+import { analyzeImage, sanitizeAnalysis, compareForDuplicate } from '@/lib/ai/vlm';
+import { followIssue, notifyIssueEvent } from '@/lib/notifications/hub';
+
+interface DuplicateCandidate {
+  id: string;
+  category: string;
+  description: string;
+  photo_url: string | null;
+  status: string;
+  report_count: number;
+  distance_m: number;
+  created_at: string;
+}
 
 export const maxDuration = 45;
 
@@ -202,18 +214,45 @@ export async function POST(request: Request) {
     }
   }
 
-  // ---- 2. duplicate check (safe) ----
+  // ---- 2. duplicate check: nearby + related category, confirmed by AI photo comparison ----
   if (!force) {
     try {
-      const { data: duplicateId } = await admin.rpc('find_duplicate', {
+      const { data: candidates } = await admin.rpc('find_duplicate_candidates', {
         p_category: category,
         p_location: point,
-        p_radius_m: 30,
+        p_radius_m: 40,
+        p_limit: 3,
       });
-      if (duplicateId) {
-        return NextResponse.json({ outcome: 'duplicate', issue_id: duplicateId });
+      const list = (candidates || []) as DuplicateCandidate[];
+      if (list.length) {
+        let match: DuplicateCandidate | null = null;
+        let aiCheck: Awaited<ReturnType<typeof compareForDuplicate>> = null;
+        if (photoUrl && !photoUrl.startsWith('data:')) {
+          aiCheck = await compareForDuplicate(photoUrl, description, list);
+        }
+        if (aiCheck) {
+          // AI looked at the photos: trust it unless it is unsure
+          if (aiCheck.same_problem && aiCheck.index >= 0) match = list[aiCheck.index];
+          else if (aiCheck.confidence < 0.6) match = list.find((c) => c.category === category && c.distance_m <= 25) ?? null;
+        } else {
+          // No AI available: same category within 30 m (previous behaviour)
+          match = list.find((c) => c.category === category && c.distance_m <= 30) ?? null;
+        }
+        if (match) {
+          return NextResponse.json({
+            outcome: 'duplicate',
+            issue_id: match.id,
+            duplicate: {
+              ...match,
+              distance_m: Math.round(match.distance_m),
+              ai: aiCheck ? { confidence: aiCheck.confidence, reason: aiCheck.reason } : null,
+            },
+          });
+        }
       }
-    } catch (_) {}
+    } catch (dupErr) {
+      console.warn('Duplicate check skipped:', dupErr);
+    }
   }
 
   // ---- 3. reopen check (safe) ----
@@ -249,6 +288,13 @@ export async function POST(request: Request) {
         changed_by: userId,
       });
 
+      if (userId) await followIssue(reopenId, userId);
+      await notifyIssueEvent(reopenId, {
+        kind: 'status',
+        title: 'Issue reopened',
+        body: 'A citizen reported this problem again after it was marked resolved.',
+        excludeUserId: userId,
+      });
       return NextResponse.json({ outcome: 'reopened', issue_id: reopenId });
     }
   } catch (_) {}
@@ -428,6 +474,9 @@ export async function POST(request: Request) {
       console.warn('Department assignment email notification error:', emailErr);
     }
   })();
+
+  // Reporter follows their own issue (status notifications)
+  if (userId) await followIssue(issue.id, userId);
 
   // Trigger lazy SLA sweep
   triggerSweep().catch(console.error);

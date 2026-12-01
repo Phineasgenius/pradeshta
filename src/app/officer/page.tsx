@@ -1,19 +1,18 @@
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { getPortalAccess } from '@/lib/auth/portal';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { IssueMap } from '@/components/map/issue-map';
 import { Badge } from '@/components/ui/badge';
+import { PriorityBadge } from '@/components/ui/priority-badge';
 import { getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
 import type { IssueRanked } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OfficerDashboard() {
-  const cookieStore = await cookies();
-  const officerCookieId = cookieStore.get('pradeshta_officer_access')?.value;
-  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+  const { officerId: officerCookieId, isAdmin: hasAdminCookie } = await getPortalAccess();
 
   const supabase = await createClient();
   const admin = createAdminClient();
@@ -113,6 +112,13 @@ export default async function OfficerDashboard() {
     );
   }
 
+  // Unresolved first, then by priority score (P1 at the top)
+  issues = [...issues].sort(
+    (a, b) => Number(a.status === 'resolved') - Number(b.status === 'resolved') || (b.priority_score ?? 0) - (a.priority_score ?? 0)
+  );
+  const bandCounts = { P1: 0, P2: 0, P3: 0, P4: 0 } as Record<string, number>;
+  for (const i of issues) if (i.status !== 'resolved' && i.priority_band) bandCounts[i.priority_band]++;
+
   // Stats
   const openIssues = issues.filter((i) => ['reported', 'assigned'].includes(i.status));
   const overdueIssues = issues.filter((i) => i.is_overdue && i.status !== 'resolved');
@@ -150,6 +156,12 @@ export default async function OfficerDashboard() {
           >
             🏆 Dept Leaderboard
           </Link>
+          <Link
+            href="/reports"
+            className="rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:border-teal-500 transition"
+          >
+            📊 Report
+          </Link>
           {profile?.role === 'admin' && (
             <Link
               href="/admin"
@@ -179,6 +191,17 @@ export default async function OfficerDashboard() {
           <p className="text-3xl font-extrabold text-emerald-600">{resolvedToday.length}</p>
           <p className="text-xs font-semibold text-zinc-500 mt-1">Resolved Today</p>
         </div>
+      </div>
+
+      {/* Priority breakdown of the open queue */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-3 text-xs">
+        <span className="font-semibold text-zinc-600 dark:text-zinc-300">Open by priority:</span>
+        {(['P1', 'P2', 'P3', 'P4'] as const).map((b) => (
+          <span key={b} className="flex items-center gap-1">
+            <PriorityBadge band={b} /> <strong>{bandCounts[b]}</strong>
+          </span>
+        ))}
+        <span className="ml-auto text-[11px] text-zinc-400">Score = severity + votes + repeat reports + reopenings + overdue + age</span>
       </div>
 
       {/* Department Map View */}
@@ -237,6 +260,13 @@ export default async function OfficerDashboard() {
                         <span className="text-xs font-bold capitalize text-zinc-900 dark:text-zinc-100">
                           {issue.category?.replace('_', ' ')}
                         </span>
+
+                        {issue.status !== 'resolved' && <PriorityBadge band={issue.priority_band} score={issue.priority_score} />}
+                        {(issue.report_count ?? 1) > 1 && (
+                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
+                            👥 {issue.report_count} reports
+                          </span>
+                        )}
 
                         {/* Severity Badge */}
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${sev.bgColor} ${sev.textColor}`}>

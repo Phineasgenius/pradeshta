@@ -202,6 +202,12 @@ export function StatsDashboard({ issues, departments }: StatsDashboardProps) {
         </div>
 
         <Link
+          href="/reports"
+          className="inline-flex items-center rounded-full bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 transition"
+        >
+          📊 Complaint Report
+        </Link>
+        <Link
           href="/feed"
           className="inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:border-teal-500 transition"
         >

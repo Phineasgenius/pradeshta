@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { getPortalAccess } from '@/lib/auth/portal';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -8,8 +8,7 @@ import type { Department, Issue } from '@/types';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
-  const cookieStore = await cookies();
-  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+  const { isAdmin: hasAdminCookie } = await getPortalAccess();
 
   const supabase = await createClient();
   const {

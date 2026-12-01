@@ -6,6 +6,7 @@ import { OfficerStatusForm } from '@/components/officer/officer-status-form';
 import { StatusTimeline } from '@/components/issues/status-timeline';
 import { IssueMap } from '@/components/map/issue-map';
 import { AIInsights } from '@/components/ai/ai-insights';
+import { IssueDiscussion } from '@/components/engage/issue-discussion';
 import { Badge } from '@/components/ui/badge';
 import { parsePostGISPoint } from '@/lib/geo';
 import { getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
@@ -210,6 +211,8 @@ export default async function OfficerIssueDetail({ params }: Props) {
         </h3>
         <StatusTimeline history={history} />
       </div>
+
+      <IssueDiscussion issueId={issue.id} asOfficer />
     </div>
   );
 }
