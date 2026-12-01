@@ -30,55 +30,9 @@ export async function triggerSweep(): Promise<{ ran: boolean; processed: number 
 
   const processedCount = (data as number) || 0;
 
-  // If issues were escalated by sweep, send escalation emails
-  if (processedCount > 0) {
-    try {
-      const { data: escalatedIssues } = await supabase
-        .from('issues')
-        .select('id, category, description, department_id')
-        .not('escalated_at', 'is', null)
-        .is('notified_at', null)
-        .limit(20);
-
-      if (escalatedIssues && escalatedIssues.length > 0) {
-        const { sendEscalationEmail } = await import('@/lib/notifications/email');
-        for (const issue of escalatedIssues) {
-          if (issue.department_id) {
-            const { data: dept } = await supabase
-              .from('departments')
-              .select('contact_email')
-              .eq('id', issue.department_id)
-              .single();
-
-            if (dept?.contact_email) {
-              await sendEscalationEmail(
-                dept.contact_email,
-                issue.id,
-                issue.category || 'civic_issue',
-                issue.description
-              );
-            }
-          }
-
-          const { notifyIssueEvent } = await import('@/lib/notifications/hub');
-          await notifyIssueEvent(issue.id, {
-            kind: 'escalation',
-            title: 'Escalated: past its deadline',
-            body: 'This issue missed its resolution deadline and has been escalated to the department head.',
-            email: false,
-          });
-
-          // Mark notified
-          await supabase
-            .from('issues')
-            .update({ notified_at: new Date().toISOString() })
-            .eq('id', issue.id);
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to dispatch escalation emails:', e);
-    }
-  }
+  // Escalation notifications are handled by the database (escalate_overdue() writes in-app
+  // notifications + escalation_log, migration 0008) and /api/escalations/dispatch (emails the
+  // authority for each level). Sending them here as well would duplicate every email.
 
   return { ran: true, processed: processedCount };
 }
