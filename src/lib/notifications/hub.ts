@@ -5,7 +5,11 @@
  *   2. web push (push_subscriptions, VAPID)
  *   3. email (only for followers with a real email address; guests are skipped)
  */
-import webpush from 'web-push';
+import * as webpushNs from 'web-push';
+
+// web-push is CommonJS; depending on the bundler interop the API is on .default or the namespace
+const webpush: typeof webpushNs =
+  (webpushNs as unknown as { default?: typeof webpushNs }).default ?? webpushNs;
 import { createAdminClient } from '@/lib/supabase/admin';
 import { appUrl, esc, sendEmail } from '@/lib/notifications/email';
 
