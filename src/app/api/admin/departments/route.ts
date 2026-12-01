@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { getPortalAccess } from '@/lib/auth/portal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -12,8 +12,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const cookieStore = await cookies();
-  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+  const { isAdmin: hasAdminCookie } = await getPortalAccess();
 
   const supabase = await createClient();
   const {

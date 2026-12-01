@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { ADMIN_COOKIE, makeToken, portalCookieOptions } from '@/lib/auth/portal';
 
 const DEFAULT_ADMIN_CODE = process.env.ADMIN_ACCESS_CODE || 'PRADESHTA-ADMIN-2025';
 
@@ -92,12 +93,7 @@ export async function POST(request: Request) {
   });
 
   // Set secure admin session cookie for instant portal access
-  response.cookies.set('pradeshta_admin_access', 'true', {
-    path: '/',
-    maxAge: 60 * 60 * 24 * 7, // 7 days
-    httpOnly: true,
-    sameSite: 'lax',
-  });
+  response.cookies.set(ADMIN_COOKIE, makeToken('admin'), portalCookieOptions);
 
   return response;
 }

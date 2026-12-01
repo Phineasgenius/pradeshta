@@ -260,3 +260,16 @@ All AI runs server-side through `src/lib/ai/provider.ts`:
 | Health check | `GET /api/ai/health` | Shows which provider/model is answering (no secrets) |
 
 Database: run `supabase/migrations/0006_ai_analysis_and_security.sql` (adds AI columns and closes RLS holes).
+
+
+## Complaint Management Features
+
+| Outcome | How it works |
+|---|---|
+| **Duplicate detection** | On submit, `find_duplicate_candidates` returns open issues within 40 m in the same or a related category (same department). The AI compares the new photo with the candidates' photos. If it matches, the citizen sees the existing report and taps **Me too**, which raises its `report_count` and priority, upvotes it and follows it. Falls back to same-category-within-30 m when AI is unavailable |
+| **Priority management** | `issues_ranked.priority_score` = severity + net votes + repeat reports + reopenings + overdue + expected timeframe + age; resolved issues score 0. `priority_band` P1-P4 (severity 5 is always P1). Officer queue sorts unresolved P1 first |
+| **Status tracking & notifications** | Public timeline per issue. Every status change, official reply, repeat report and escalation goes to the reporter and followers through in-app notifications (bell + `/notifications`, live via Realtime), **web push** (VAPID, service worker) and email (real addresses only) |
+| **Analytics report** | `/reports`: pending vs resolved by category and department, aging of pending complaints, pending by priority, longest-waiting list, 7/30/90/all-time ranges, CSV export (`/api/reports/export`) and print-to-PDF |
+| **Transparent communication** | Public discussion thread on every issue. Officer/admin messages are marked **Official** with the department name and notify followers. Citizen messages email the department. All public, rate-limited |
+
+Database: `supabase/migrations/0007_engagement_notifications_priority.sql`.

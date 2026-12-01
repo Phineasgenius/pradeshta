@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { OFFICER_COOKIE, makeToken, portalCookieOptions } from '@/lib/auth/portal';
 import { sendEmail } from '@/lib/notifications/email';
 
 const MASTER_TOKEN = process.env.MASTER_OFFICER_TOKEN || 'GOVT-OFFICER-2025';
@@ -175,12 +176,7 @@ export async function POST(request: Request) {
   });
 
   if (approvalStatus === 'approved' && targetUserId) {
-    response.cookies.set('pradeshta_officer_access', targetUserId, {
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      httpOnly: true,
-      sameSite: 'lax',
-    });
+    response.cookies.set(OFFICER_COOKIE, makeToken(targetUserId), portalCookieOptions);
   }
 
   return response;

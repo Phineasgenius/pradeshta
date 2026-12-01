@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useLabels } from '@/lib/i18n/labels';
 import { useTranslation } from '@/lib/i18n/context';
 import { STATUS_COLORS, getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
-import type { Issue } from '@/types';
+import type { Issue, IssueRanked } from '@/types';
+import { PriorityBadge } from '@/components/ui/priority-badge';
 
 interface IssueCardProps {
   issue: Issue;
@@ -54,8 +55,14 @@ export function IssueCard({ issue }: IssueCardProps) {
               </span>
             </div>
 
-            {/* Row 2: Severity + Timeframe badges */}
+            {/* Row 2: Priority + Severity + Timeframe badges */}
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+              {issue.status !== 'resolved' && <PriorityBadge band={(issue as Partial<IssueRanked>).priority_band} />}
+              {(issue.report_count ?? 1) > 1 && (
+                <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
+                  👥 {issue.report_count}
+                </span>
+              )}
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${sev.bgColor} ${sev.textColor} ${
                   issue.severity >= 5 ? 'animate-pulse' : ''

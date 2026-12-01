@@ -66,11 +66,15 @@ export interface Issue {
   ai_analysis?: AIAnalysis | null;
   ai_model?: string | null;
   ai_confidence?: number | null;
+  report_count?: number | null;
 }
 
 // Row from the issues_ranked view
+export type PriorityBand = 'P1' | 'P2' | 'P3' | 'P4';
+
 export interface IssueRanked extends Issue {
   priority_score: number;
+  priority_band?: PriorityBand;
   is_overdue: boolean;
   verification_expired: boolean;
   lat: number;

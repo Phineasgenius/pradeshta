@@ -3,6 +3,19 @@ import { Resend } from 'resend';
 const resendApiKey = process.env.RESEND_API_KEY?.trim();
 const resend = resendApiKey && resendApiKey !== 'placeholder' ? new Resend(resendApiKey) : null;
 
+/** Public base URL of the app, for links in emails and push messages. */
+export function appUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_API_BASE;
+  if (explicit) return explicit.replace(/\/$/, '');
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return 'http://localhost:3000';
+}
+
+/** Escape user-supplied text before putting it into email HTML. */
+export function esc(s: unknown): string {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
 const DEFAULT_SENDER = process.env.EMAIL_FROM || 'Pradeshta Civic Alert <pradeshta.demo@gmail.com>';
 
 interface EmailOptions {
@@ -64,12 +77,12 @@ export async function sendEscalationEmail(
       <h2>⚠️ SLA Breach Alert - Pradeshta</h2>
       <p>The following civic issue has exceeded its SLA resolution deadline:</p>
       <ul>
-        <li><strong>Category:</strong> ${category}</li>
-        <li><strong>Description:</strong> ${description}</li>
-        <li><strong>Issue ID:</strong> ${issueId}</li>
+        <li><strong>Category:</strong> ${esc(category)}</li>
+        <li><strong>Description:</strong> ${esc(description)}</li>
+        <li><strong>Issue ID:</strong> ${esc(issueId)}</li>
       </ul>
       <p>Please take immediate action to resolve or assign field personnel.</p>
-      <p><a href="${process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:3000'}/officer/issues/${issueId}">Open Officer Work Ticket</a></p>
+      <p><a href="${appUrl()}/officer/issues/${esc(issueId)}">Open Officer Work Ticket</a></p>
     `,
   });
 }
@@ -90,11 +103,11 @@ export async function sendAssignmentEmail(
       <p>A new citizen report has been routed to your department queue:</p>
       <ul>
         <li><strong>Department Assignment:</strong> ${deptRole}</li>
-        <li><strong>Category:</strong> ${category}</li>
-        <li><strong>Description:</strong> ${description}</li>
-        <li><strong>Issue ID:</strong> ${issueId}</li>
+        <li><strong>Category:</strong> ${esc(category)}</li>
+        <li><strong>Description:</strong> ${esc(description)}</li>
+        <li><strong>Issue ID:</strong> ${esc(issueId)}</li>
       </ul>
-      <p><a href="${process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:3000'}/officer/issues/${issueId}">Open Issue in Officer Portal</a></p>
+      <p><a href="${appUrl()}/officer/issues/${esc(issueId)}">Open Issue in Officer Portal</a></p>
       <p style="color:#71717a;font-size:12px;margin-top:20px;">Sent by Pradeshta Municipal Platform · pradeshta.demo@gmail.com</p>
     `,
   });
@@ -113,8 +126,8 @@ export async function sendStatusUpdateEmail(
     html: `
       <h2>Status Update on Your Civic Report</h2>
       <p>Your issue status has been updated to: <strong>${status.replace('_', ' ')}</strong></p>
-      ${note ? `<p><strong>Officer Remarks:</strong> ${note}</p>` : ''}
-      <p><a href="${process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:3000'}/issues/${issueId}">Track Your Issue Live</a></p>
+      ${note ? `<p><strong>Officer Remarks:</strong> ${esc(note)}</p>` : ''}
+      <p><a href="${appUrl()}/issues/${esc(issueId)}">Track Your Issue Live</a></p>
       <p style="color:#71717a;font-size:12px;margin-top:20px;">Sent by Pradeshta Municipal Platform · pradeshta.demo@gmail.com</p>
     `,
   });

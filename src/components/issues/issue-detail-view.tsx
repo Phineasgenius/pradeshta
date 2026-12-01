@@ -6,6 +6,8 @@ import { StatusTimeline } from '@/components/issues/status-timeline';
 import { VoteButtons } from '@/components/issues/vote-buttons';
 import { CitizenVerification } from '@/components/issues/citizen-verification';
 import { AIInsights } from '@/components/ai/ai-insights';
+import { FollowButton } from '@/components/engage/follow-button';
+import { IssueDiscussion } from '@/components/engage/issue-discussion';
 import { useLabels } from '@/lib/i18n/labels';
 import { useTranslation } from '@/lib/i18n/context';
 import { STATUS_COLORS, getSeverityStyle, TIMEFRAME_LABELS } from '@/lib/status';
@@ -86,7 +88,10 @@ export function IssueDetailView({ issue, history, coords, userVote }: Props) {
         {issue.ai_analysis && <AIInsights analysis={issue.ai_analysis} model={issue.ai_model} />}
 
         <footer className="border-t border-zinc-100 pt-4 dark:border-zinc-800">
-          <VoteButtons issueId={issue.id} upvotes={issue.upvotes} downvotes={issue.downvotes} userVote={userVote} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <VoteButtons issueId={issue.id} upvotes={issue.upvotes} downvotes={issue.downvotes} userVote={userVote} />
+            <FollowButton issueId={issue.id} reportCount={issue.report_count ?? 1} />
+          </div>
         </footer>
       </article>
 
@@ -107,6 +112,8 @@ export function IssueDetailView({ issue, history, coords, userVote }: Props) {
         <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{t('issue.timeline', 'Timeline')}</h2>
         <StatusTimeline history={history} />
       </section>
+
+      <IssueDiscussion issueId={issue.id} />
     </div>
   );
 }

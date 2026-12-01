@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { getPortalAccess } from '@/lib/auth/portal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { triggerSweep } from '@/lib/lazy/sweep';
 import { verifyResolution } from '@/lib/ai/vlm';
+import { notifyIssueEvent, statusTitle } from '@/lib/notifications/hub';
 import type { AIVerification, IssueStatus } from '@/types';
 
 export const maxDuration = 45;
@@ -22,9 +23,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const cookieStore = await cookies();
-  const officerCookieId = cookieStore.get('pradeshta_officer_access')?.value;
-  const hasAdminCookie = cookieStore.get('pradeshta_admin_access')?.value === 'true';
+  const { officerId: officerCookieId, isAdmin: hasAdminCookie } = await getPortalAccess();
 
   const supabase = await createClient();
   const admin = createAdminClient();
@@ -141,21 +140,19 @@ export async function POST(
     awardPoints(issue.reporter_id, 'ISSUE_RESOLVED').catch(console.error);
   }
 
-  // Send status update notification to reporter
-  if (issue.reporter_id) {
-    try {
-      const { data: reporterUser } = await admin.auth.admin.getUserById(issue.reporter_id);
-      if (reporterUser?.user?.email) {
-        const { sendStatusUpdateEmail } = await import('@/lib/notifications/email');
-        sendStatusUpdateEmail(
-          reporterUser.user.email,
-          id,
-          status,
-          note
-        ).catch(console.error);
-      }
-    } catch (_) {}
-  }
+  // Notify reporter + followers (in-app, push, email)
+  const verdictLine =
+    aiVerification && aiVerification.verdict !== 'unclear'
+      ? ` AI photo check: ${aiVerification.verdict.replace('_', ' ')} (${Math.round(aiVerification.confidence * 100)}%).`
+      : '';
+  await notifyIssueEvent(id, {
+    kind: 'status',
+    title: statusTitle(status),
+    body:
+      (note ? `Officer note: ${note}` : status === 'pending_verification' ? 'The department says this is fixed. Is it? Tap to confirm or dispute.' : '') +
+      verdictLine,
+    excludeUserId: effectiveUserId,
+  });
 
   triggerSweep().catch(console.error);
   return NextResponse.json({ success: true, ai_verification: aiVerification });

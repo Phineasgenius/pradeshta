@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useLabels } from '@/lib/i18n/labels';
+import { NotifyPrompt } from '@/components/engage/notify-prompt';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { createClient } from '@/lib/supabase/client';
 import { ensureUser } from '@/lib/supabase/ensure-user';
@@ -11,6 +13,17 @@ import { ReportPreview, type ReportDraft } from '@/components/report/report-prev
 import { saveDraft } from '@/lib/offline/queue';
 import { useTranslation } from '@/lib/i18n/context';
 import type { AIAnalysis, LatLng, QuickSendResponse } from '@/types';
+
+interface DuplicateInfo {
+  id: string;
+  category: string;
+  description: string;
+  photo_url: string | null;
+  status: string;
+  report_count: number;
+  distance_m: number;
+  ai: { confidence: number; reason: string } | null;
+}
 
 type Step = 'capture' | 'analyzing' | 'preview' | 'submitting' | 'done' | 'duplicate' | 'error';
 type Analysis = QuickSendResponse & { fallback?: boolean };
@@ -40,6 +53,7 @@ export default function ReportPage() {
   const [supabase] = useState(() => createClient());
   const { position, loading: geoLoading, refresh: refreshLocation } = useGeolocation();
 
+  const L = useLabels();
   const [step, setStep] = useState<Step>('capture');
   const [cameraKey, setCameraKey] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -52,7 +66,9 @@ export default function ReportPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [shotPos, setShotPos] = useState<LatLng | null>(null);
   const [resultId, setResultId] = useState<string | null>(null);
-  const [resultKind, setResultKind] = useState<'created' | 'reopened'>('created');
+  const [resultKind, setResultKind] = useState<'created' | 'reopened' | 'joined'>('created');
+  const [dup, setDup] = useState<DuplicateInfo | null>(null);
+  const [joining, setJoining] = useState(false);
 
   const fileRef = useRef<File | null>(null);
   const uploadedUrlRef = useRef<string | null>(null);
@@ -230,6 +246,7 @@ export default function ReportPage() {
 
       setResultId(data.issue_id ?? null);
       if (data.outcome === 'duplicate') {
+        setDup(data.duplicate ?? null);
         setStep('duplicate');
       } else {
         setResultKind(data.outcome === 'reopened' ? 'reopened' : 'created');
@@ -297,21 +314,62 @@ export default function ReportPage() {
         )}
 
         {step === 'duplicate' && (
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 text-center space-y-4 shadow-sm">
-            <p className="text-4xl">📍</p>
-            <p className="font-semibold text-zinc-900 dark:text-zinc-50">
-              {t('report.duplicateTitle', 'This looks already reported nearby')}
-            </p>
-            <p className="text-xs text-zinc-500">
-              {t('report.duplicateHint', 'Upvote the existing report so it gets attention faster.')}
-            </p>
-            <div className="flex flex-col gap-2 pt-2">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-5 space-y-4 shadow-sm">
+            <div className="text-center space-y-1">
+              <p className="text-3xl">👥</p>
+              <p className="font-semibold text-zinc-900 dark:text-zinc-50">
+                {t('report.duplicateTitle', 'This looks already reported nearby')}
+              </p>
+              <p className="text-xs text-zinc-500">
+                Adding your voice to the existing report raises its priority, and you get its updates.
+              </p>
+            </div>
+
+            {dup && (
+              <div className="flex gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5">
+                {dup.photo_url && (
+                  <img src={dup.photo_url} alt="" className="h-20 w-20 flex-none rounded-lg object-cover bg-zinc-100" />
+                )}
+                <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+                  <p className="font-semibold text-zinc-900 dark:text-zinc-100">{L.category(dup.category)}</p>
+                  <p className="line-clamp-2 text-zinc-600 dark:text-zinc-400">{dup.description}</p>
+                  <p className="text-[11px] text-zinc-500">
+                    {dup.distance_m} m away · {dup.status.replace(/_/g, ' ')} · {dup.report_count} report{dup.report_count > 1 ? 's' : ''}
+                  </p>
+                  {dup.ai && (
+                    <p className="text-[11px] text-teal-700 dark:text-teal-300">
+                      ✨ AI match {Math.round(dup.ai.confidence * 100)}%: {dup.ai.reason}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
               {resultId && (
-                <Link
-                  href={`/issues/${resultId}`}
-                  className="rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-xs font-semibold shadow-sm"
+                <button
+                  disabled={joining}
+                  onClick={async () => {
+                    setJoining(true);
+                    try {
+                      const res = await fetch(`/api/issues/${resultId}/join`, { method: 'POST' });
+                      if (!res.ok) throw new Error();
+                      setResultKind('joined');
+                      setStep('done');
+                    } catch {
+                      setNotice('Could not add your report. Please try again.');
+                    } finally {
+                      setJoining(false);
+                    }
+                  }}
+                  className="rounded-full bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-xs font-semibold shadow-sm disabled:opacity-60"
                 >
-                  {t('report.viewUpvote', 'View and upvote')}
+                  {joining ? '…' : '🙋 Me too: add my report to this issue'}
+                </button>
+              )}
+              {resultId && (
+                <Link href={`/issues/${resultId}`} className="text-center text-xs font-semibold text-teal-700 dark:text-teal-300">
+                  {t('report.viewUpvote', 'View the existing report')}
                 </Link>
               )}
               <button
@@ -333,13 +391,18 @@ export default function ReportPage() {
             <p className="font-bold text-base text-zinc-900 dark:text-zinc-50">
               {resultKind === 'reopened'
                 ? t('report.reopened', 'Existing issue reopened')
-                : t('report.successTitle', 'Issue reported successfully!')}
+                : resultKind === 'joined'
+                  ? 'Your report was added to the existing issue'
+                  : t('report.successTitle', 'Issue reported successfully!')}
             </p>
             <p className="text-xs text-zinc-500">
               {resultKind === 'reopened'
                 ? t('report.reopenedDesc', 'A recently closed issue here was reopened because of your fresh report.')
-                : t('report.successDesc', 'Department officers have been notified. Thank you for making your community better.')}
+                : resultKind === 'joined'
+                  ? 'Its priority went up, and you will be notified as it progresses.'
+                  : t('report.successDesc', 'Department officers have been notified. Thank you for making your community better.')}
             </p>
+            <NotifyPrompt />
             <div className="flex flex-col gap-2 pt-3">
               {resultId && (
                 <Link

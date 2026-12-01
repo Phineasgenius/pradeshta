@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { generate, geminiKey } from '@/lib/ai/provider';
+import { pushConfigured } from '@/lib/notifications/hub';
 
 export const maxDuration = 30;
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,8 @@ export async function GET() {
     gemini_key_configured: !!geminiKey(),
     gateway_key_configured: !!process.env.AI_GATEWAY_API_KEY,
     on_vercel: !!process.env.VERCEL,
+    push_configured: pushConfigured(),
+    email_configured: !!process.env.RESEND_API_KEY,
   };
   const started = Date.now();
   try {
